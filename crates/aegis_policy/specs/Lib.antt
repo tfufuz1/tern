@@ -1,0 +1,14 @@
+-- aegis_policy/specs/Lib.antt [constructed — untested]
+pub mod Allows
+
+from Rattle.aegis_types.specs use flows_to_bool
+from Rattle.aegis_types.types use SecurityLabel
+from RattleGenerated.Prelude use Bool, List, Option, Some, ℕ, ◌<◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?
+
+abbrev pub fides_permits : SecurityLabel → SecurityLabel → Bool
+fides_permits ctx sink = flows_to_bool ctx sink
+
+abbrev pub AreFullIn {A : Type 0} : List (Option A) → ℕ → ℕ → Type 0
+AreFullIn slots lo hi =
+    (i : ℕ) → lo ≤ i → i < hi → (v : A) × (get_elem? slots i ≡ Some (Some v))

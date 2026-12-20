@@ -1,0 +1,34 @@
+# aegis_gateway/BUILD.bazel [constructed — untested]
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "aegis_gateway",
+    deps = [
+        "//crates/aegis_types",
+        "//crates/aegis_scan",
+        "//crates/aegis_mcp",
+        "//crates/aegis_policy",
+        "//crates/aegis_escrow",
+        "//crates/aegis_cbf",
+        "@rattle//library/std",
+    ],
+    stack_size = 8388608,
+    table_space = 268435456,
+)
+
+rattle_binary(
+    name = "aegis_gateway.o3",
+    deps = [
+        "//crates/aegis_types",
+        "//crates/aegis_scan",
+        "//crates/aegis_mcp",
+        "//crates/aegis_policy",
+        "//crates/aegis_escrow",
+        "//crates/aegis_cbf",
+        "@rattle//library/std",
+    ],
+    o3 = True,
+    whole_program = True,
+    stack_size = 8388608,
+    table_space = 268435456,
+)

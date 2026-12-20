@@ -1,0 +1,3 @@
+#![targets("x86_64-linux")]
+#[derive(Drop)]
+pub struct BudgetCoin { a: u64 }

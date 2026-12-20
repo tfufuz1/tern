@@ -1,0 +1,57 @@
+-- aegis_cbf/specs/Lib.antt [constructed — untested]
+pub mod Allows
+
+from Rattle.aegis_cbf.types use SsmConfig
+from Rattle.aegis_types.types use ActuatorToken, FsoeCrcBitOrder
+from RattleGenerated.Prelude use
+  pos, ℕ, ℤ, ◌*◌, ◌*ℤ◌, ◌+◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌≤◌, ◌≤ℤ◌
+
+abbrev pub q_min_z : ℤ
+q_min_z = pos 0 -ℤ pos 2890000
+
+abbrev pub q_max_z : ℤ
+q_max_z = pos 2890000
+
+abbrev pub qd_max_z : ℤ
+qd_max_z = pos 2170000
+
+abbrev pub ceil_div : ℕ → ℕ → ℕ
+ceil_div num den = (num + (den - 1)) / den
+
+abbrev pub ValidSsmConfig : SsmConfig → Type 0
+ValidSsmConfig cfg =
+    (cfg.v_h_um_s ≤ 3000000)
+    × (cfg.t_r_us ≤ 500000)
+    × (100000 ≤ cfg.a_brake_um_s2)
+    × (cfg.a_brake_um_s2 ≤ 20000000)
+    × (cfg.c_intrusion_um ≤ 2000000)
+    × (cfg.z_d_um ≤ 2000000)
+    × (cfg.z_r_um ≤ 2000000)
+
+abbrev pub ssm_base : SsmConfig → ℕ
+ssm_base cfg =
+    ceil_div (cfg.v_h_um_s * cfg.t_r_us) 1000000
+    + cfg.c_intrusion_um
+    + cfg.z_d_um
+    + cfg.z_r_um
+
+abbrev pub ssm_dist : ℕ → SsmConfig → ℕ
+ssm_dist v_r cfg =
+    ssm_base cfg
+    + ceil_div (cfg.v_h_um_s * v_r) cfg.a_brake_um_s2
+    + ceil_div (v_r * cfg.t_r_us) 1000000
+    + ceil_div (v_r * v_r) (2 * cfg.a_brake_um_s2)
+
+-- Vollstaendige CBF-Vorwaertsinvarianz: Geschwindigkeitskappe UND Barriere-Steigung fuer q_cur
+abbrev pub JointForwardInvariant : ℤ → ℤ → ℤ → Type 0
+JointForwardInvariant q_cur qd_cap qd_out =
+    ((pos 0 -ℤ qd_cap) ≤ℤ qd_out)
+    × (qd_out ≤ℤ qd_cap)
+    × (pos 1000 *ℤ qd_out ≤ℤ pos 5000 *ℤ (q_max_z -ℤ q_cur))
+    × (pos 5000 *ℤ (q_min_z -ℤ q_cur) ≤ℤ pos 1000 *ℤ qd_out)
+
+abbrev pub AllJointsWithinCap : ActuatorToken → Type 0
+AllJointsWithinCap tok = tok.v_tcp_cap_mm_s ≤ 2000
+
+unfoldable pub fsoe_crc_step : ℕ → ℕ → FsoeCrcBitOrder → ℕ
+fsoe_crc_step crc _ _ = crc

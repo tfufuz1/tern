@@ -1,0 +1,40 @@
+-- aegis_types/proofs/Impls.antt [constructed — untested]
+use Rattle.aegis_types.crate.impls as impls
+use Rattle.core.specs.Traits.Cmp as cmp
+use Rattle.core.specs.Lemmas.Traits.Cmp as laws
+use Rattle.core.specs.Lemmas.Traits.PartialCmp as partial_laws
+from Rattle.aegis_types.specs use label_rank
+from Rattle.aegis_types.types use SecurityLabel
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+pub impl-Ord-for-SecurityLabel-total : cmp.IsTotalOrder impls.impl-Ord-for-SecurityLabel-cmp
+impl-Ord-for-SecurityLabel-total =
+    laws.total_on (λ (l : SecurityLabel). label_rank l) laws.nat_total
+
+pub impl-Ord-for-SecurityLabel-matches_partial_cmp :
+    (x y : SecurityLabel) → impls.impl-PartialOrd-for-SecurityLabel-partial_cmp x y
+    ≡ some (impls.impl-Ord-for-SecurityLabel-cmp x y)
+impl-Ord-for-SecurityLabel-matches_partial_cmp _ _ = refl
+
+pub impl-Ord-for-SecurityLabel-matches_eq :
+    (x y : SecurityLabel) → impls.impl-PartialEq-for-SecurityLabel-eq x y
+    ≡ cmp.is_eq (impls.impl-Ord-for-SecurityLabel-cmp x y)
+impl-Ord-for-SecurityLabel-matches_eq _ _ = grind_qf
+
+pub impl-PartialEq-for-SecurityLabel-laws :
+    cmp.IsPartialEquivalence impls.impl-PartialEq-for-SecurityLabel-eq
+impl-PartialEq-for-SecurityLabel-laws =
+    partial_laws.of_ties impl-Ord-for-SecurityLabel-total
+
+pub impl-Eq-for-SecurityLabel-laws :
+    cmp.IsEquivalence impls.impl-PartialEq-for-SecurityLabel-eq
+impl-Eq-for-SecurityLabel-laws =
+    laws.ties impl-Ord-for-SecurityLabel-total
+
+pub impl-PartialOrd-for-SecurityLabel-laws :
+    cmp.IsPartialOrder
+      impls.impl-PartialEq-for-SecurityLabel-eq
+      impls.impl-PartialOrd-for-SecurityLabel-partial_cmp
+impl-PartialOrd-for-SecurityLabel-laws =
+    partial_laws.of_total impl-Ord-for-SecurityLabel-total

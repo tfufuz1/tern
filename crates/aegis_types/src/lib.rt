@@ -1,0 +1,482 @@
+// aegis_types/src/lib.rt [constructed — untested]
+#![targets("x86_64-linux")]
+#![total]
+
+use core::cmp::{Eq, Ord, Ordering, PartialEq, PartialOrd};
+use std::marker::Model;
+
+// --- Globale Protokoll- und Sicherheitskonstanten ---
+pub const AEG1_MAGIC: [u8; 4] = [0x41, 0x45, 0x47, 0x31];
+pub const AEG1_VERSION: u16 = 1;
+pub const AEG1_HEADER_BYTES: usize = 32;
+pub const MAX_HEADER_META_BYTES: usize = 16384;
+pub const MAX_FRAME_BODY_BYTES: usize = 1048576;
+pub const CBF_SENSOR_FRAME_BYTES: usize = 144;
+pub const FSOE_SAFE_DATA_BYTES: usize = 32;
+pub const FSOE_PDU_BYTES: usize = 67;
+pub const AUDIT_RECORD_BYTES: usize = 128;
+
+// --- IFC-Sicherheitsverband (FIDES / CaMeL) ---
+#[derive(Clone, Copy)]
+pub enum ConfLevel {
+    Public = 0,
+    Internal = 1,
+    Confidential = 2,
+    Restricted = 3,
+}
+
+#[derive(Clone, Copy)]
+pub enum IntegLevel {
+    Untrusted = 0,
+    Validated = 1,
+    Trusted = 2,
+}
+
+#[derive(Clone, Copy)]
+pub struct SecurityLabel {
+    pub conf: ConfLevel,
+    pub integ: IntegLevel,
+}
+
+#[total]
+pub fn conf_rank(c: ConfLevel) -> u8
+    ensures { result ≡ specs.conf_to_nat c }
+{
+    match c {
+        ConfLevel::Public => 0,
+        ConfLevel::Internal => 1,
+        ConfLevel::Confidential => 2,
+        ConfLevel::Restricted => 3,
+    }
+}
+
+#[total]
+pub fn integ_rank(i: IntegLevel) -> u8
+    ensures { result ≡ specs.integ_to_nat i }
+{
+    match i {
+        IntegLevel::Untrusted => 0,
+        IntegLevel::Validated => 1,
+        IntegLevel::Trusted => 2,
+    }
+}
+
+#[total]
+pub fn label_key(l: SecurityLabel) -> u8
+    ensures { result ≡ specs.label_rank l }
+{
+    (conf_rank(l.conf) * 4) + integ_rank(l.integ)
+}
+
+// Handgeschriebene gesetzmaessige Trait-Impls (Gesetze in specs/Impls.antt & proofs/Impls.antt)
+impl PartialEq for SecurityLabel {
+    #[total]
+    fn eq(&self, other: &SecurityLabel) -> bool {
+        label_key(*self) == label_key(*other)
+    }
+}
+
+impl Eq for SecurityLabel {}
+
+impl PartialOrd for SecurityLabel {
+    #[total]
+    fn partial_cmp(&self, other: &SecurityLabel) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for SecurityLabel {
+    #[total]
+    fn cmp(&self, other: &SecurityLabel) -> Ordering {
+        let a = label_key(*self);
+        let b = label_key(*other);
+        if a < b {
+            Ordering::Less
+        } else if a > b {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    }
+}
+
+#[total]
+pub fn label_join(a: SecurityLabel, b: SecurityLabel) -> SecurityLabel
+    ensures { specs.IsLatticeJoin a b result }
+{
+    let conf = if conf_rank(a.conf) >= conf_rank(b.conf) { a.conf } else { b.conf };
+    let integ = if integ_rank(a.integ) <= integ_rank(b.integ) { a.integ } else { b.integ };
+    SecurityLabel { conf, integ }
+}
+
+#[total]
+pub fn label_flows_to(src: SecurityLabel, sink: SecurityLabel) -> bool
+    ensures { result ≡ specs.flows_to_bool src sink }
+{
+    conf_rank(src.conf) <= conf_rank(sink.conf) && integ_rank(src.integ) >= integ_rank(sink.integ)
+}
+
+// --- Authentifizierter Prinzipal-Kontext (aus Edge-Proxy EXT-01 TLV 0x01) ---
+#[derive(Clone, Copy)]
+pub struct PrincipalContext {
+    pub principal_id: u64,
+    pub tenant_id: u64,
+    pub issuer_hash: u64,
+    pub scope_bitmap: u64,
+    pub token_exp_ns: u64,
+}
+
+// --- EXT-01 AEG1 32-Byte Frame-Header ---
+#[derive(Clone, Copy)]
+pub struct Aeg1Header {
+    pub magic: [u8; 4],
+    pub version: u16,
+    pub frame_kind: u8,
+    pub flags: u8,
+    pub session_id: u64,
+    pub correlation_id: u64,
+    pub header_meta_len: u32,
+    pub body_len: u32,
+}
+
+// --- Kanonische Fehlercodes (Mapping in Abschnitt 6.1) ---
+#[derive(Clone, Copy)]
+pub enum AegisError {
+    FrameMalformed = 1,
+    PayloadTooLarge = 2,
+    InvalidUtf8 = 3,
+    ForbiddenInvisibleChar = 4,
+    JsonSyntaxError = 5,
+    JsonDuplicateKey = 6,
+    JsonCaseVariantDecoy = 7,
+    JsonDepthExceeded = 8,
+    HeaderMismatch = 9,
+    MissingRequiredCapability = 10,
+    UnsupportedProtocolVersion = 11,
+    MissingRequiredMeta = 12,
+    MethodNotFound = 13,
+    TokenExpired = 14,
+    InsufficientScope = 15,
+    IfcConfidentialityBreach = 16,
+    IfcIntegrityBreach = 17,
+    LethalTrifectaBlocked = 18,
+    BudgetExhausted = 19,
+    AutomatonTransitionDenied = 20,
+    DuplicateIdempotencyKey = 21,
+    EscrowCapacityFull = 22,
+    TaskPrincipalMismatch = 23,
+    InvalidRequestStateMac = 24,
+    SensorCrcFailure = 25,
+    WatchdogExpired = 26,
+    FsoeStateFault = 27,
+    AuditIoFailure = 28,
+}
+
+#[total]
+pub fn error_decision_code(e: AegisError) -> u16
+    ensures { (1 ≤ result) × (result ≤ 28) }
+{
+    match e {
+        AegisError::FrameMalformed => 1,
+        AegisError::PayloadTooLarge => 2,
+        AegisError::InvalidUtf8 => 3,
+        AegisError::ForbiddenInvisibleChar => 4,
+        AegisError::JsonSyntaxError => 5,
+        AegisError::JsonDuplicateKey => 6,
+        AegisError::JsonCaseVariantDecoy => 7,
+        AegisError::JsonDepthExceeded => 8,
+        AegisError::HeaderMismatch => 9,
+        AegisError::MissingRequiredCapability => 10,
+        AegisError::UnsupportedProtocolVersion => 11,
+        AegisError::MissingRequiredMeta => 12,
+        AegisError::MethodNotFound => 13,
+        AegisError::TokenExpired => 14,
+        AegisError::InsufficientScope => 15,
+        AegisError::IfcConfidentialityBreach => 16,
+        AegisError::IfcIntegrityBreach => 17,
+        AegisError::LethalTrifectaBlocked => 18,
+        AegisError::BudgetExhausted => 19,
+        AegisError::AutomatonTransitionDenied => 20,
+        AegisError::DuplicateIdempotencyKey => 21,
+        AegisError::EscrowCapacityFull => 22,
+        AegisError::TaskPrincipalMismatch => 23,
+        AegisError::InvalidRequestStateMac => 24,
+        AegisError::SensorCrcFailure => 25,
+        AegisError::WatchdogExpired => 26,
+        AegisError::FsoeStateFault => 27,
+        AegisError::AuditIoFailure => 28,
+    }
+}
+
+// --- ETG.5100 FSoE Zustands- & CRC-Profil-Typen ---
+#[derive(Clone, Copy)]
+pub enum FsoeState {
+    Reset = 0,
+    Session = 1,
+    Connection = 2,
+    Parameter = 3,
+    Data = 4,
+    FailSafeData = 5,
+}
+
+#[derive(Clone, Copy)]
+pub enum FsoeCrcBitOrder {
+    MsbNormal0x39B7 = 0,
+    LsbReflected0xED9C = 1,
+}
+
+#[derive(Clone, Copy)]
+pub struct FsoeCrcProfile {
+    pub bit_order: FsoeCrcBitOrder,
+    pub initial_seed: u16,
+}
+
+#[derive(Clone, Copy)]
+pub enum SafetyClass {
+    ClassIPlbSil1 = 1,
+    ClassIIPldSil2 = 2,
+}
+
+// --- Lineare Capability-Tokens (KEIN Drop, KEIN Copy -> zwingend 1x konsumiert!) ---
+pub struct EscrowPermit {
+    pub session_id: u64,
+    pub correlation_id: u64,
+    pub tool_id: u32,
+    pub step_index: u32,
+    pub idem_key: u64,
+    pub canon_hash: u64,
+    pub cost_uusd: u64,
+    pub rem_uusd: u64,
+    pub ctx_label: SecurityLabel,
+    pub sink_label: SecurityLabel,
+}
+
+pub struct ActuatorToken {
+    pub cycle_seq: u32,
+    pub qd_safe_urad_s: [i32; 7],
+    pub v_tcp_cap_mm_s: u16,
+    pub safety_flags: u16,
+    pub sensor_hash: u64,
+}
+
+pub struct AuditReceipt {
+    pub seq_no: u64,
+    pub chain_digest: [u8; 32],
+}
+
+// --- EXT-04 128-Byte Audit-Record (2 x 64B Cache-Lines, 0 Padding) ---
+#[derive(Clone, Copy)]
+pub struct AuditRecord {
+    pub seq_no: u64,
+    pub ts_ns: u64,
+    pub session_id: u64,
+    pub idem_key: u64,
+    pub canon_hash: u64,
+    pub cost_uusd: u64,
+    pub rem_uusd: u64,
+    pub tool_id: u32,
+    pub step_index: u32,
+    pub decision_code: u16,
+    pub ctx_conf: u8,
+    pub ctx_integ: u8,
+    pub sink_conf: u8,
+    pub sink_integ: u8,
+    pub retention_class: u8,
+    pub record_kind: u8,
+    pub prev_hash: [u8; 32],
+    pub verdict_digest_prefix: [u8; 24],
+}
+
+// --- Modeled Bounded Budget (pub-Feld vor privatem Feld gemaess RLS-4.9 / RLS-15.20) ---
+#[derive(Clone, Copy)]
+pub struct MicroUsd {
+    pub amount: u64,
+    ghost bounded: { amount ≤ 1000000000000 },
+}
+
+impl Model for MicroUsd {
+    ghost Value = { ℕ };
+    ghost MicroUsd = { λ amount. amount };
+}
+
+// --- Verifizierter Zero-FFI FIPS-180-4 SHA-256 Kompressionskern ---
+#[total]
+pub fn sha256_compress(state: [u32; 8], block: &[u8; 64]) -> [u32; 8]
+    ensures { result ≡ specs.sha256_block_spec state block.now }
+{
+    let k: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut w: [u32; 64] = [0; 64];
+    let mut i: usize = 0;
+    'load_w: while i < 16 {
+        let base = i * 4;
+        w[i] = ((block[base] as u32) << 24)
+            | ((block[base + 1] as u32) << 16)
+            | ((block[base + 2] as u32) << 8)
+            | (block[base + 3] as u32);
+        i += 1;
+    }
+    let mut j: usize = 16;
+    'sched_w: while j < 64 {
+        let v15 = w[j - 15];
+        let s0 = v15.rotate_right(7) ^ v15.rotate_right(18) ^ (v15 >> 3);
+        let v2 = w[j - 2];
+        let s1 = v2.rotate_right(17) ^ v2.rotate_right(19) ^ (v2 >> 10);
+        w[j] = w[j - 16].wrapping_add(s0).wrapping_add(w[j - 7]).wrapping_add(s1);
+        j += 1;
+    }
+    let mut a = state[0];
+    let mut b = state[1];
+    let mut c = state[2];
+    let mut d = state[3];
+    let mut e = state[4];
+    let mut f = state[5];
+    let mut g = state[6];
+    let mut h = state[7];
+    let mut r: usize = 0;
+    'rounds: while r < 64 {
+        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+        let ch = (e & f) ^ ((!e) & g);
+        let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(k[r]).wrapping_add(w[r]);
+        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+        let maj = (a & b) ^ (a & c) ^ (b & c);
+        let t2 = s0.wrapping_add(maj);
+        h = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(t1);
+        d = c;
+        c = b;
+        b = a;
+        a = t1.wrapping_add(t2);
+        r += 1;
+    }
+    [
+        state[0].wrapping_add(a), state[1].wrapping_add(b),
+        state[2].wrapping_add(c), state[3].wrapping_add(d),
+        state[4].wrapping_add(e), state[5].wrapping_add(f),
+        state[6].wrapping_add(g), state[7].wrapping_add(h),
+    ]
+}
+
+#[total]
+pub fn sha256_hash_slice(buf: &[u8]) -> [u8; 32]
+    requires { length buf.now < 2 ^ 60 }
+    ensures { result ≡ specs.sha256_bytes buf.now }
+{
+    let mut state: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    ];
+    let total = buf.len();
+    let mut offset: usize = 0;
+    'full_blocks: while offset + 64 <= total {
+        let mut blk: [u8; 64] = [0; 64];
+        let mut k: usize = 0;
+        'copy_blk: while k < 64 {
+            blk[k] = buf[offset + k];
+            k += 1;
+        }
+        state = sha256_compress(state, &blk);
+        offset += 64;
+    }
+    let rem = total - offset;
+    let mut tail: [u8; 64] = [0; 64];
+    let mut t: usize = 0;
+    'copy_tail: while t < rem {
+        tail[t] = buf[offset + t];
+        t += 1;
+    }
+    tail[rem] = 0x80;
+    if rem >= 56 {
+        state = sha256_compress(state, &tail);
+        tail = [0; 64];
+    }
+    let bit_len: u64 = (total as u64) * 8;
+    let mut p: usize = 0;
+    'write_len: while p < 8 {
+        let shift: u32 = ((7 - p) * 8) as u32;
+        tail[56 + p] = ((bit_len >> shift) & 0xff) as u8;
+        p += 1;
+    }
+    state = sha256_compress(state, &tail);
+    let mut out: [u8; 32] = [0; 32];
+    let mut w_idx: usize = 0;
+    'pack_out: while w_idx < 8 {
+        let word = state[w_idx];
+        let base = w_idx * 4;
+        out[base] = ((word >> 24) & 0xff) as u8;
+        out[base + 1] = ((word >> 16) & 0xff) as u8;
+        out[base + 2] = ((word >> 8) & 0xff) as u8;
+        out[base + 3] = (word & 0xff) as u8;
+        w_idx += 1;
+    }
+    out
+}
+
+#[total]
+pub fn digest_lo64(d: &[u8; 32]) -> u64
+    ensures { result ≡ specs.le_u64_prefix d.now }
+{
+    (d[0] as u64)
+        | ((d[1] as u64) << 8)
+        | ((d[2] as u64) << 16)
+        | ((d[3] as u64) << 24)
+        | ((d[4] as u64) << 32)
+        | ((d[5] as u64) << 40)
+        | ((d[6] as u64) << 48)
+        | ((d[7] as u64) << 56)
+}
+
+#[total]
+pub fn serialize_audit_record(rec: &AuditRecord, out: &mut [u8; 128])
+    ensures { out.new ≡ specs.encode_audit_128 rec.now }
+{
+    let words: [u64; 7] = [
+        rec.seq_no, rec.ts_ns, rec.session_id, rec.idem_key,
+        rec.canon_hash, rec.cost_uusd, rec.rem_uusd,
+    ];
+    let mut w: usize = 0;
+    'ser_u64: while w < 7 {
+        let val = words[w];
+        let mut b: usize = 0;
+        'ser_u64_b: while b < 8 {
+            out[w * 8 + b] = ((val >> ((b * 8) as u32)) & 0xff) as u8;
+            b += 1;
+        }
+        w += 1;
+    }
+    let mut b4: usize = 0;
+    'ser_u32: while b4 < 4 {
+        let sh = (b4 * 8) as u32;
+        out[56 + b4] = ((rec.tool_id >> sh) & 0xff) as u8;
+        out[60 + b4] = ((rec.step_index >> sh) & 0xff) as u8;
+        b4 += 1;
+    }
+    out[64] = (rec.decision_code & 0xff) as u8;
+    out[65] = ((rec.decision_code >> 8) & 0xff) as u8;
+    out[66] = rec.ctx_conf;
+    out[67] = rec.ctx_integ;
+    out[68] = rec.sink_conf;
+    out[69] = rec.sink_integ;
+    out[70] = rec.retention_class;
+    out[71] = rec.record_kind;
+    let mut h: usize = 0;
+    'ser_prev: while h < 32 {
+        out[72 + h] = rec.prev_hash[h];
+        h += 1;
+    }
+    let mut v: usize = 0;
+    'ser_verdict: while v < 24 {
+        out[104 + v] = rec.verdict_digest_prefix[v];
+        v += 1;
+    }
+}

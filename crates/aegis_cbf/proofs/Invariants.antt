@@ -1,0 +1,53 @@
+-- aegis_cbf/proofs/Invariants.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.aegis_cbf.crate.given use
+  compute_crc0-given, decode_cbf_sensor_frame_144-given, filter_7dof_and_mint_token-given,
+  fsoe_crc16_byte-given, pack_fsoe_pdu_67-given, ssm_max_speed_um_s-given
+from Rattle.aegis_cbf.specs use ssm_dist
+from RattleGenerated.Prelude use ◌-◌, ◌<◌, ◌≤◌
+
+abbrev pub decode_cbf_sensor_frame_144 {𝓁} : decode_cbf_sensor_frame_144-given {𝓁, _}
+decode_cbf_sensor_frame_144 = record {
+  dec_joints = λ now. now.j ≤ 7;
+  dec_joints-measure = λ now. 7 - now.j;
+}
+
+abbrev pub ssm_max_speed_um_s {𝓁} : ssm_max_speed_um_s-given {𝓁, _}
+ssm_max_speed_um_s = record {
+  ssm_bsearch = λ now.
+      (now.iter ≤ 22)
+      × (now.lo ≤ now.hi)
+      × (now.hi ≤ 2000000)
+      × (0 < now.lo → ssm_dist now.lo now.cfg.now ≤ now.d_human_um);
+  ssm_bsearch-measure = λ now. 22 - now.iter;
+}
+
+abbrev pub filter_7dof_and_mint_token {𝓁} : filter_7dof_and_mint_token-given {𝓁, _}
+filter_7dof_and_mint_token = record {
+  proj_joints = λ now. now.j ≤ 7;
+  proj_joints-measure = λ now. 7 - now.j;
+}
+
+abbrev pub fsoe_crc16_byte {𝓁} : fsoe_crc16_byte-given {𝓁, _}
+fsoe_crc16_byte = record {
+  crc_msb = λ now. now.bit ≤ 8;
+  crc_msb-measure = λ now. 8 - now.bit;
+  crc_lsb = λ now. now.bit ≤ 8;
+  crc_lsb-measure = λ now. 8 - now.bit;
+}
+
+abbrev pub pack_fsoe_pdu_67 {𝓁} : pack_fsoe_pdu_67-given {𝓁, _}
+pack_fsoe_pdu_67 = record {
+  pack_qd = λ now. now.j ≤ 7;
+  pack_qd-measure = λ now. 7 - now.j;
+  interleave = λ now. (1 ≤ now.blk) × (now.blk ≤ 16);
+  interleave-measure = λ now. 16 - now.blk;
+}
+
+abbrev pub compute_crc0 {𝓁} : compute_crc0-given {𝓁, _}
+compute_crc0 = record {
+  crc0_bytes = λ now. now.i ≤ 12;
+  crc0_bytes-measure = λ now. 12 - now.i;
+}

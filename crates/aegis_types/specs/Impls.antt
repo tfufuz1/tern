@@ -1,0 +1,21 @@
+-- aegis_types/specs/Impls.antt [constructed — untested]
+-- Hinweis: core/specs/Traits/Cmp nutzt std.Option.Option (some), analog earliest/proofs/Impls.antt.
+from Rattle.aegis_types.specs use label_rank
+from Rattle.aegis_types.types use SecurityLabel
+from RattleGenerated.Prelude use Bool, cond, eqb, ltb
+from std.Option use Option, some
+use Rattle.core.specs.Traits.Cmp as cmp
+
+abbrev pub impl-Ord-for-SecurityLabel-cmp : SecurityLabel → SecurityLabel → cmp.Ordering
+impl-Ord-for-SecurityLabel-cmp x y =
+    cond (ltb (label_rank x) (label_rank y))
+      cmp.Ordering.Less
+      (cond (ltb (label_rank y) (label_rank x)) cmp.Ordering.Greater cmp.Ordering.Equal)
+
+abbrev pub impl-PartialOrd-for-SecurityLabel-partial_cmp
+    : SecurityLabel → SecurityLabel → Option cmp.Ordering
+impl-PartialOrd-for-SecurityLabel-partial_cmp x y =
+    some (impl-Ord-for-SecurityLabel-cmp x y)
+
+abbrev pub impl-PartialEq-for-SecurityLabel-eq : SecurityLabel → SecurityLabel → Bool
+impl-PartialEq-for-SecurityLabel-eq x y = eqb (label_rank x) (label_rank y)

@@ -1,0 +1,193 @@
+// aegis_escrow/src/lib.rt [constructed — untested]
+#![targets("x86_64-linux")]
+#![total]
+
+use aegis_types::{AegisError, EscrowPermit};
+use core::future::Future;
+use core::task::{Context, Poll};
+use std::slot::{self, Slot};
+use std::sync::{Leveled, Mutex};
+
+pub const MAX_ESCROW_ENTRIES: usize = 256;
+
+#[derive(Clone, Copy)]
+pub enum EscrowPhase {
+    Reserved = 0,
+    Committed = 1,
+    RolledBack = 2,
+}
+
+#[derive(Clone, Copy)]
+pub struct EscrowEntry {
+    pub session_id: u64,
+    pub idem_key: u64,
+    pub canon_hash: u64,
+    pub tool_id: u32,
+    pub phase: EscrowPhase,
+}
+
+#[derive(Drop)]
+pub struct EscrowStore {
+    entries: [Slot<EscrowEntry>; 256],
+    len: usize,
+    ghost packed: { len ≤ 256 × specs.AreFullIn entries 0 len },
+}
+
+impl EscrowStore {
+    #[total]
+    pub fn new() -> EscrowStore
+        ensures { result.len ≡ 0 }
+    {
+        EscrowStore {
+            entries: slot::empty_array(),
+            len: 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct EscrowReceipt {
+    pub session_id: u64,
+    pub idem_key: u64,
+    pub canon_hash: u64,
+    pub tool_id: u32,
+    pub step_index: u32,
+    pub cost_uusd: u64,
+    pub rem_uusd: u64,
+    pub slot_index: usize,
+}
+
+#[derive(Drop)]
+pub struct EscrowEngine {
+    pub store: Mutex<EscrowStore, Leveled>,
+}
+
+impl EscrowEngine {
+    #[total]
+    pub fn new() -> EscrowEngine
+        total_if { 2 < this-call.lock_limit }
+        panics_only_if { ⊥ }
+    {
+        let store = Mutex::with_level(EscrowStore::new());
+        EscrowEngine { store }
+    }
+
+    /// Konsumiert das lineare `EscrowPermit` exakt einmal (Destrukturierung) und reserviert den Idempotenz-Slot.
+    pub fn reserve_once(&self, permit: EscrowPermit) -> Result<EscrowReceipt, AegisError>
+        ensures reserved {
+            elim result [
+              | Ok r ↦
+                  (r.session_id ≡ permit.session_id)
+                  × (r.idem_key ≡ permit.idem_key)
+                  × (r.canon_hash ≡ permit.canon_hash)
+                  × (r.slot_index < 256)
+              | Err _ ↦ ⊤
+            ]
+        }
+        total_if { 2 < this-call.lock_limit }
+        panics_only_if { ⊥ }
+    {
+        let EscrowPermit {
+            session_id,
+            correlation_id: _corr,
+            tool_id,
+            step_index,
+            idem_key,
+            canon_hash,
+            cost_uusd,
+            rem_uusd,
+            ctx_label: _cl,
+            sink_label: _sl,
+        } = permit;
+
+        let mut guard = self.store.lock();
+        let mut i: usize = 0;
+        'dup_scan: while i < guard.len {
+            let e = guard.entries[i].get();
+            if e.session_id == session_id && e.idem_key == idem_key {
+                guard.unlock();
+                return Err(AegisError::DuplicateIdempotencyKey);
+            }
+            i += 1;
+        }
+        if guard.len >= MAX_ESCROW_ENTRIES {
+            guard.unlock();
+            return Err(AegisError::EscrowCapacityFull);
+        }
+        let idx = guard.len;
+        guard.entries[idx].put(EscrowEntry {
+            session_id,
+            idem_key,
+            canon_hash,
+            tool_id,
+            phase: EscrowPhase::Reserved,
+        });
+        guard.len += 1;
+        guard.unlock();
+
+        Ok(EscrowReceipt {
+            session_id,
+            idem_key,
+            canon_hash,
+            tool_id,
+            step_index,
+            cost_uusd,
+            rem_uusd,
+            slot_index: idx,
+        })
+    }
+
+    pub fn finalize_slot(&self, slot_index: usize, committed: bool)
+        requires { slot_index < 256 }
+        total_if { 2 < this-call.lock_limit }
+        panics_only_if { ⊥ }
+    {
+        let mut guard = self.store.lock();
+        if slot_index < guard.len {
+            let e = guard.entries[slot_index].get_mut();
+            e.phase = if committed { EscrowPhase::Committed } else { EscrowPhase::RolledBack };
+        }
+        guard.unlock();
+    }
+}
+
+/// Manueller Future fuer genau einen Suspend-Punkt mit Pflichtmethode `finish(pin self)` (RLS-13.5).
+#[derive(Drop)]
+pub struct YieldOnce {
+    done: bool,
+}
+
+impl Future for YieldOnce {
+    type Output = ();
+
+    #[total]
+    fn poll(&pin mut self, _context: &mut Context<'_>) -> Poll<()> {
+        if self.done {
+            return Poll::Ready(());
+        }
+        self.done = true;
+        Poll::Pending
+    }
+
+    #[total]
+    fn finish(pin self) {}
+}
+
+/// Asynchrone Commit-Stufe: haelt WEDER lineare Tokens NOCH gelevelte Locks ueber `.await`.
+/// Bei Drop vor Abschluss garantiert `canceled`, dass `committed_count` exakt unveraendert bleibt.
+#[total]
+pub async fn commit_dispatch_atomic(committed_count: &mut u64) -> u64
+    requires { committed_count.old < 1000000000 }
+    ensures {
+        (result ≡ committed_count.old)
+        × (committed_count.new ≡ committed_count.old + 1)
+    }
+    canceled { committed_count.new ≡ committed_count.old }
+{
+    let mut staging = *committed_count;
+    YieldOnce { done: false }.await;
+    let prev = staging;
+    staging += 1;
+    *committed_count = staging;
+    prev
+}

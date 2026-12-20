@@ -1,0 +1,492 @@
+// aegis_gateway/src/main.rt [constructed — untested]
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use aegis_cbf::{
+    FsoeChannel, SsmConfig, decode_cbf_sensor_frame_144, filter_7dof_and_mint_token,
+    pack_fsoe_pdu_67,
+};
+use aegis_escrow::EscrowEngine;
+use aegis_mcp::{HttpHeaderMirror, ToolHeaderSchemaSpec, parse_verify_and_canonicalize};
+use aegis_policy::{PolicyEngine, ToolPolicyEntry};
+use aegis_types::{
+    AEG1_MAGIC, AEG1_VERSION, Aeg1Header, AegisError, AuditReceipt, AuditRecord,
+    CBF_SENSOR_FRAME_BYTES, ConfLevel, FsoeCrcBitOrder, FsoeCrcProfile, FsoeState,
+    IntegLevel, MAX_FRAME_BODY_BYTES, MAX_HEADER_META_BYTES, PrincipalContext,
+    SafetyClass, SecurityLabel, digest_lo64, error_decision_code, serialize_audit_record,
+    sha256_hash_slice,
+};
+use std::io;
+use std::sync::{Leveled, Mutex};
+
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+
+// Vorab geoeffnete Linux-Dateideskriptoren (fds 0, 1, 2 bleiben gemaess Rattle-Laufzeit offen)
+const FD_IPC_IN: u32 = 3;
+const FD_IPC_OUT: u32 = 4;
+const FD_AUDIT_LOG: u32 = 5;
+const FD_FSOE_IN: u32 = 6;
+const FD_FSOE_OUT: u32 = 7;
+
+const FRAME_MCP_REQ: u8 = 1;
+const FRAME_CBF_SENSOR: u8 = 4;
+const FLAG_ESTOP_ASSERTED: u8 = 0x08;
+
+const EXIT_OK: u8 = 0;
+const EXIT_IO_FAILED: u8 = 1;
+const EXIT_AUDIT_HALT: u8 = 2;
+
+#[derive(Clone, Copy)]
+pub struct AuditChainState {
+    pub next_seq_no: u64,
+    pub last_hash: [u8; 32],
+    pub verdict_digest_prefix: [u8; 24],
+}
+
+#[derive(Drop)]
+pub struct AuditChain {
+    pub state: Mutex<AuditChainState, Leveled>,
+}
+
+impl AuditChain {
+    #[total]
+    pub fn new(verdict_prefix: [u8; 24]) -> AuditChain
+        total_if { 1 < this-call.lock_limit }
+        panics_only_if { ⊥ }
+    {
+        let st = AuditChainState {
+            next_seq_no: 1,
+            last_hash: [0; 32],
+            verdict_digest_prefix: verdict_prefix,
+        };
+        let state = Mutex::with_level(st);
+        AuditChain { state }
+    }
+
+    /// Berechnet naechsten 128B-Audit-Record unter Lock-Level 1 und entsperrt VOR jedem Linux-I/O!
+    #[total]
+    pub fn prepare_chained_record(
+        &self,
+        ts_ns: u64,
+        session_id: u64,
+        idem_key: u64,
+        canon_hash: u64,
+        cost_uusd: u64,
+        rem_uusd: u64,
+        tool_id: u32,
+        step_index: u32,
+        decision_code: u16,
+        ctx_conf: u8,
+        ctx_integ: u8,
+        sink_conf: u8,
+        sink_integ: u8,
+        retention_class: u8,
+        record_kind: u8,
+        wire_out: &mut [u8; 128],
+    ) -> AuditReceipt
+        total_if { 1 < this-call.lock_limit }
+        panics_only_if { ⊥ }
+    {
+        let mut guard = self.state.lock();
+        let seq = guard.next_seq_no;
+        let rec = AuditRecord {
+            seq_no: seq,
+            ts_ns,
+            session_id,
+            idem_key,
+            canon_hash,
+            cost_uusd,
+            rem_uusd,
+            tool_id,
+            step_index,
+            decision_code,
+            ctx_conf,
+            ctx_integ,
+            sink_conf,
+            sink_integ,
+            retention_class,
+            record_kind,
+            prev_hash: guard.last_hash,
+            verdict_digest_prefix: guard.verdict_digest_prefix,
+        };
+        serialize_audit_record(&rec, wire_out);
+        let next_digest = sha256_hash_slice(wire_out);
+        guard.last_hash = next_digest;
+        guard.next_seq_no = seq.wrapping_add(1);
+        guard.unlock();
+        AuditReceipt {
+            seq_no: seq,
+            chain_digest: next_digest,
+        }
+    }
+}
+
+#[total]
+pub fn decode_aeg1_header(buf: &[u8; 32]) -> Result<Aeg1Header, AegisError>
+    ensures valid_hdr {
+        elim result [
+          | Ok h ↦
+              (h.version ≡ 1)
+              × (h.header_meta_len ≤ 16384)
+              × (h.body_len ≤ 1048576)
+          | Err _ ↦ ⊤
+        ]
+    }
+{
+    if buf[0] != AEG1_MAGIC[0]
+        || buf[1] != AEG1_MAGIC[1]
+        || buf[2] != AEG1_MAGIC[2]
+        || buf[3] != AEG1_MAGIC[3]
+    {
+        return Err(AegisError::FrameMalformed);
+    }
+    let version = (buf[4] as u16) | ((buf[5] as u16) << 8);
+    if version != AEG1_VERSION {
+        return Err(AegisError::FrameMalformed);
+    }
+    let frame_kind = buf[6];
+    let flags = buf[7];
+    let session_id = read_u64_le(buf, 8);
+    let correlation_id = read_u64_le(buf, 16);
+    let header_meta_len = read_u32_le(buf, 24);
+    let body_len = read_u32_le(buf, 28);
+    if (header_meta_len as usize) > MAX_HEADER_META_BYTES
+        || (body_len as usize) > MAX_FRAME_BODY_BYTES
+    {
+        return Err(AegisError::PayloadTooLarge);
+    }
+    Ok(Aeg1Header {
+        magic: AEG1_MAGIC,
+        version,
+        frame_kind,
+        flags,
+        session_id,
+        correlation_id,
+        header_meta_len,
+        body_len,
+    })
+}
+
+#[total]
+fn read_u32_le(buf: &[u8; 32], off: usize) -> u32
+    requires { off + 4 ≤ 32 }
+{
+    (buf[off] as u32)
+        | ((buf[off + 1] as u32) << 8)
+        | ((buf[off + 2] as u32) << 16)
+        | ((buf[off + 3] as u32) << 24)
+}
+
+#[total]
+fn read_u64_le(buf: &[u8; 32], off: usize) -> u64
+    requires { off + 8 ≤ 32 }
+{
+    (read_u32_le(buf, off) as u64) | ((read_u32_le(buf, off + 4) as u64) << 32)
+}
+
+fn write_all_fd(fd: u32, payload: &[u8]) -> bool
+    requires { specs.IsAllowedWriteFd fd }
+    always io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+    ensures io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+{
+    let mut rest = payload;
+    'write_loop: while !rest.is_empty() {
+        let Ok(n) = io::write(fd, rest) else {
+            return false;
+        };
+        if n == 0 || n > rest.len() {
+            return false;
+        }
+        rest = &rest[n..];
+    }
+    true
+}
+
+fn read_exact_32(fd: u32, dst: &mut [u8; 32]) -> Result<bool, ()>
+    requires { specs.IsAllowedReadFd fd }
+    always io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+    ensures io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+{
+    let mut filled: usize = 0;
+    'read_hdr: while filled < 32 {
+        let Ok(n) = io::read(fd, &mut dst[filled..32]) else {
+            return Err(());
+        };
+        if n == 0 {
+            return if filled == 0 { Ok(false) } else { Err(()) };
+        }
+        if filled + n > 32 {
+            return Err(());
+        }
+        filled += n;
+    }
+    Ok(true)
+}
+
+fn read_exact_144(fd: u32, dst: &mut [u8; 144]) -> bool
+    requires { specs.IsAllowedReadFd fd }
+    always io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+    ensures io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+{
+    let mut filled: usize = 0;
+    'read_cbf: while filled < 144 {
+        let Ok(n) = io::read(fd, &mut dst[filled..144]) else {
+            return false;
+        };
+        if n == 0 || filled + n > 144 {
+            return false;
+        }
+        filled += n;
+    }
+    true
+}
+
+fn read_exact_vec(fd: u32, expected: usize) -> Option<Vec<u8>>
+    requires { specs.IsAllowedReadFd fd × (expected ≤ 1048576) }
+    always io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+    ensures io { Own (specs.OnlyAllowedGatewayCalls) io.log }
+{
+    let mut buf = Vec::zeroed(expected);
+    let mut filled: usize = 0;
+    'read_vec: while filled < expected {
+        let Ok(n) = io::read(fd, &mut buf[filled..expected]) else {
+            return None;
+        };
+        if n == 0 || filled + n > expected {
+            return None;
+        }
+        filled += n;
+    }
+    Some(buf)
+}
+
+/// Konsumiert die lineare `AuditReceipt` exakt einmal nach erfolgreichem Audit-Write.
+#[total]
+fn acknowledge_audit(receipt: AuditReceipt) -> u64
+    ensures { result ≡ receipt.seq_no }
+{
+    let AuditReceipt { seq_no, chain_digest: _cd } = receipt;
+    seq_no
+}
+
+/// Verarbeitet einen Enterprise-MCP-Request Ende-zu-Ende ueber aegis_scan -> aegis_mcp ->
+/// aegis_policy (Level 3) -> aegis_escrow (Level 2) -> AuditChain (Level 1) -> kanonisches JCS.
+#[total]
+fn process_mcp_pipeline(
+    policy: &PolicyEngine,
+    escrow: &EscrowEngine,
+    headers: &HttpHeaderMirror,
+    raw_body: &[u8],
+    schema_specs: &[ToolHeaderSchemaSpec],
+    principal: &PrincipalContext,
+    tool: &ToolPolicyEntry,
+    hdr: &Aeg1Header,
+    now_ns: u64,
+) -> Result<(Vec<u8>, u64, u64, u64, u32, usize), AegisError>
+    requires { (length headers.now.param_headers ≤ 16) × (length raw_body.now ≤ 1048576) }
+    requires { tool.now.max_cost_uusd ≤ 1000000000000 }
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let req = parse_verify_and_canonicalize(headers, raw_body, schema_specs)?;
+    let permit = policy.evaluate_and_mint(
+        principal,
+        now_ns,
+        hdr.session_id,
+        hdr.correlation_id,
+        hdr.correlation_id,
+        &req,
+        tool,
+        1000000000,
+    )?;
+    let receipt = escrow.reserve_once(permit)?;
+    Ok((
+        req.canonical_jcs_bytes,
+        receipt.canon_hash,
+        receipt.cost_uusd,
+        receipt.rem_uusd,
+        receipt.step_index,
+        receipt.slot_index,
+    ))
+}
+
+/// Einstiegspunkt des verifizierten AEGIS-RT-Mikrokerns.
+/// `always io` garantiert zu jedem Zeitpunkt (inkl. OOM/Abbruch), dass ausschliesslich
+/// autorisierte Reads/Writes auf FDs 3..7 stattfinden.
+fn main() -> u8
+    always io { Own (specs.OnCourseGateway) io.log }
+    ensures io { specs.ExitsGateway (all_calls io.log) result }
+{
+    let policy = PolicyEngine::new();
+    let escrow = EscrowEngine::new();
+    let audit = AuditChain::new([0; 24]);
+    let mut fsoe = FsoeChannel {
+        state: FsoeState::Reset,
+        conn_id: 1,
+        prev_rx_crc0: 0,
+        prev_tx_crc0: 0,
+        virtual_seq: 1,
+        crc_profile: FsoeCrcProfile {
+            bit_order: FsoeCrcBitOrder::MsbNormal0x39B7,
+            initial_seed: 0,
+        },
+    };
+    let ssm_cfg = SsmConfig {
+        safety_class: SafetyClass::ClassIIPldSil2,
+        v_h_um_s: 1600000,
+        t_r_us: 50000,
+        a_brake_um_s2: 4000000,
+        c_intrusion_um: 200000,
+        z_d_um: 100000,
+        z_r_um: 20000,
+        config_crc16: 0,
+    };
+    let default_tool = ToolPolicyEntry {
+        tool_id: 1,
+        required_scope_mask: 0x1,
+        sink_label: SecurityLabel {
+            conf: ConfLevel::Internal,
+            integ: IntegLevel::Validated,
+        },
+        reads_private_data: false,
+        ingests_untrusted: false,
+        can_egress_external: false,
+        max_cost_uusd: 1000,
+    };
+    let default_principal = PrincipalContext {
+        principal_id: 1,
+        tenant_id: 1,
+        issuer_hash: 1,
+        scope_bitmap: 0x1,
+        token_exp_ns: 0xffff_ffff_ffff_ffff,
+    };
+
+    // Start-Attestation (EU MR 2023/1230 1.2.1: Software-Version-Identifikation, Klasse 3 = 5 Jahre)
+    let mut audit_wire: [u8; 128] = [0; 128];
+    let boot_receipt = audit.prepare_chained_record(
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 3, 5, &mut audit_wire,
+    );
+    if !write_all_fd(FD_AUDIT_LOG, &audit_wire) {
+        let _s = acknowledge_audit(boot_receipt);
+        return EXIT_AUDIT_HALT;
+    }
+    let _boot_seq = acknowledge_audit(boot_receipt);
+
+    let mut hdr_buf: [u8; 32] = [0; 32];
+    let mut cbf_buf: [u8; 144] = [0; 144];
+    let mut fsoe_pdu: [u8; 67] = [0; 67];
+    let mut cycle_seq: u32 = 0;
+
+    'ipc_loop: loop {
+        match read_exact_32(FD_IPC_IN, &mut hdr_buf) {
+            Ok(false) => return EXIT_OK,
+            Ok(true) => {
+                match decode_aeg1_header(&hdr_buf) {
+                    Ok(hdr) => {
+                        if hdr.frame_kind == FRAME_CBF_SENSOR
+                            && (hdr.body_len as usize) == CBF_SENSOR_FRAME_BYTES
+                        {
+                            if !read_exact_144(FD_IPC_IN, &mut cbf_buf) {
+                                return EXIT_IO_FAILED;
+                            }
+                            let frame = decode_cbf_sensor_frame_144(&cbf_buf);
+                            let sh = digest_lo64(&sha256_hash_slice(&cbf_buf));
+                            let estop = (hdr.flags & FLAG_ESTOP_ASSERTED) != 0;
+                            cycle_seq = cycle_seq.wrapping_add(1);
+                            let token = filter_7dof_and_mint_token(
+                                &frame, &ssm_cfg, cycle_seq, estop, sh,
+                            );
+                            let decision_code: u16 = match pack_fsoe_pdu_67(&mut fsoe, token, &mut fsoe_pdu) {
+                                Ok(_) => 0,
+                                Err(e) => error_decision_code(e),
+                            };
+                            let rec = audit.prepare_chained_record(
+                                frame.cycle_ts_us, hdr.session_id, hdr.correlation_id, sh,
+                                0, 0, 0, cycle_seq, decision_code, 0, 2, 0, 2, 2, 3, &mut audit_wire,
+                            );
+                            if !write_all_fd(FD_AUDIT_LOG, &audit_wire) {
+                                let _s = acknowledge_audit(rec);
+                                return EXIT_AUDIT_HALT;
+                            }
+                            let _seq = acknowledge_audit(rec);
+                            if !write_all_fd(FD_FSOE_OUT, &fsoe_pdu) {
+                                return EXIT_IO_FAILED;
+                            }
+                        } else if hdr.frame_kind == FRAME_MCP_REQ {
+                            let Some(_meta_bytes) = read_exact_vec(FD_IPC_IN, hdr.header_meta_len as usize) else {
+                                return EXIT_IO_FAILED;
+                            };
+                            let Some(body_bytes) = read_exact_vec(FD_IPC_IN, hdr.body_len as usize) else {
+                                return EXIT_IO_FAILED;
+                            };
+                            let headers = HttpHeaderMirror {
+                                protocol_version: Vec::new(),
+                                mcp_method: Vec::new(),
+                                mcp_name: None,
+                                accept_valid: true,
+                                content_type_valid: true,
+                                has_legacy_session_id: false,
+                                param_headers: Vec::new(),
+                            };
+                            let empty_schema: [ToolHeaderSchemaSpec; 0] = [];
+                            match process_mcp_pipeline(
+                                &policy, &escrow, &headers, &body_bytes, &empty_schema,
+                                &default_principal, &default_tool, &hdr, 1,
+                            ) {
+                                Ok((jcs, chash, cost, rem, step, slot_idx)) => {
+                                    let rec = audit.prepare_chained_record(
+                                        1, hdr.session_id, hdr.correlation_id, chash, cost, rem,
+                                        default_tool.tool_id, step, 0, 0, 2, 1, 1, 1, 1, &mut audit_wire,
+                                    );
+                                    if !write_all_fd(FD_AUDIT_LOG, &audit_wire) {
+                                        escrow.finalize_slot(slot_idx, false);
+                                        let _s = acknowledge_audit(rec);
+                                        return EXIT_AUDIT_HALT;
+                                    }
+                                    let _seq = acknowledge_audit(rec);
+                                    let sent = write_all_fd(FD_IPC_OUT, &jcs);
+                                    escrow.finalize_slot(slot_idx, sent);
+                                    if !sent {
+                                        return EXIT_IO_FAILED;
+                                    }
+                                }
+                                Err(err) => {
+                                    let code = error_decision_code(err);
+                                    let rec = audit.prepare_chained_record(
+                                        1, hdr.session_id, hdr.correlation_id, 0, 0, 0,
+                                        0, 0, code, 0, 0, 0, 2, 1, 1, &mut audit_wire,
+                                    );
+                                    if !write_all_fd(FD_AUDIT_LOG, &audit_wire) {
+                                        let _s = acknowledge_audit(rec);
+                                        return EXIT_AUDIT_HALT;
+                                    }
+                                    let _seq = acknowledge_audit(rec);
+                                }
+                            }
+                        } else {
+                            let rec = audit.prepare_chained_record(
+                                0, hdr.session_id, hdr.correlation_id, 0, 0, 0,
+                                hdr.frame_kind as u32, 0, 1, 0, 0, 0, 2, 1, 1, &mut audit_wire,
+                            );
+                            if !write_all_fd(FD_AUDIT_LOG, &audit_wire) {
+                                let _s = acknowledge_audit(rec);
+                                return EXIT_AUDIT_HALT;
+                            }
+                            let _seq = acknowledge_audit(rec);
+                        }
+                    }
+                    Err(err) => {
+                        let code = error_decision_code(err);
+                        let rec = audit.prepare_chained_record(
+                            0, 0, 0, 0, 0, 0, 0, 0, code, 0, 0, 0, 2, 1, 1, &mut audit_wire,
+                        );
+                        let _ok = write_all_fd(FD_AUDIT_LOG, &audit_wire);
+                        let _seq = acknowledge_audit(rec);
+                        return EXIT_IO_FAILED;
+                    }
+                }
+            }
+            Err(_) => return EXIT_IO_FAILED,
+        }
+    }
+}

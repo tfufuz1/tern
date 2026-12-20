@@ -1,0 +1,36 @@
+-- aegis_scan/proofs/Invariants.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.aegis_scan.crate.given use
+  scan_block_suspect_mask-given, scan_payload_utf8_and_tags-given, validate_utf8_strict-given
+from Rattle.aegis_scan.specs use forbidden_at_pos, mask_prefix
+from RattleGenerated.Prelude use false, length, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+
+abbrev pub scan_block_suspect_mask {𝓁} : scan_block_suspect_mask-given {𝓁, _}
+scan_block_suspect_mask = record {
+  ref_mask = λ now. (now.i ≤ 64) × (now.mask ≡ mask_prefix now.chunk.now now.i);
+  ref_mask-measure = λ now. 64 - now.i;
+}
+
+abbrev pub validate_utf8_strict {𝓁} : validate_utf8_strict-given {𝓁, _}
+validate_utf8_strict = record {
+  utf8_walk = λ now. now.i ≤ length now.payload.now;
+  utf8_walk-measure = λ now. length now.payload - now.i;
+}
+
+abbrev pub scan_payload_utf8_and_tags {𝓁} : scan_payload_utf8_and_tags-given {𝓁, _}
+scan_payload_utf8_and_tags = record {
+  scan_blocks = λ now.
+      (now.offset ≤ length now.payload.now)
+      × ((j : ℕ) → j < now.offset → forbidden_at_pos now.payload.now j ≡ false);
+  scan_blocks-measure = λ now. length now.payload - now.offset;
+  load_blk = λ now. (now.k ≤ 64) × (now.offset + 64 ≤ length now.payload.now);
+  load_blk-measure = λ now. 64 - now.k;
+  check_bits = λ now. (now.lane ≤ 64) × (now.offset + 64 ≤ length now.payload.now);
+  check_bits-measure = λ now. 64 - now.lane;
+  scan_tail = λ now.
+      (now.offset ≤ length now.payload.now)
+      × ((j : ℕ) → j < now.offset → forbidden_at_pos now.payload.now j ≡ false);
+  scan_tail-measure = λ now. length now.payload - now.offset;
+}

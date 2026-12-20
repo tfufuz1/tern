@@ -1,0 +1,12 @@
+# aegis_mcp/BUILD.bazel [constructed — untested]
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "aegis_mcp",
+    deps = [
+        "//crates/aegis_types",
+        "//crates/aegis_scan",
+        "@rattle//library/std",
+    ],
+    visibility = ["//visibility:public"],
+)

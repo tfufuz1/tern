@@ -1,0 +1,54 @@
+-- aegis_types/specs/Lib.antt [constructed — untested]
+pub mod Allows
+
+from Rattle.aegis_types.types use AuditRecord, ConfLevel, IntegLevel, SecurityLabel
+from RattleGenerated.Prelude use
+  Bool, List, [], leb, max, min, ℕ, ◌&&◌, ◌*◌, ◌+◌, ◌^◌, ◌∷◌, ◌≡◌
+from native.List use get_or
+
+abbrev pub conf_to_nat : ConfLevel → ℕ
+conf_to_nat ConfLevel.Public = 0
+conf_to_nat ConfLevel.Internal = 1
+conf_to_nat ConfLevel.Confidential = 2
+conf_to_nat ConfLevel.Restricted = 3
+
+abbrev pub integ_to_nat : IntegLevel → ℕ
+integ_to_nat IntegLevel.Untrusted = 0
+integ_to_nat IntegLevel.Validated = 1
+integ_to_nat IntegLevel.Trusted = 2
+
+abbrev pub label_rank : SecurityLabel → ℕ
+label_rank l = conf_to_nat l.conf * 4 + integ_to_nat l.integ
+
+abbrev pub IsLatticeJoin : SecurityLabel → SecurityLabel → SecurityLabel → Type 0
+IsLatticeJoin a b out =
+    (conf_to_nat out.conf ≡ max (conf_to_nat a.conf) (conf_to_nat b.conf))
+    × (integ_to_nat out.integ ≡ min (integ_to_nat a.integ) (integ_to_nat b.integ))
+
+abbrev pub flows_to_bool : SecurityLabel → SecurityLabel → Bool
+flows_to_bool src sink =
+    leb (conf_to_nat src.conf) (conf_to_nat sink.conf)
+    && leb (integ_to_nat sink.integ) (integ_to_nat src.integ)
+
+abbrev pub le_u64_prefix : List ℕ → ℕ
+le_u64_prefix d =
+    get_or d 0 0
+    + get_or d 1 0 * 2 ^ 8
+    + get_or d 2 0 * 2 ^ 16
+    + get_or d 3 0 * 2 ^ 24
+    + get_or d 4 0 * 2 ^ 32
+    + get_or d 5 0 * 2 ^ 40
+    + get_or d 6 0 * 2 ^ 48
+    + get_or d 7 0 * 2 ^ 56
+
+-- Modulare Spezifikations-Stubs (unfoldable; in der Vollausarbeitung an
+-- RattleDenotation.Sha256 und vollstaendigen 128B-Kodierungs-Twin gekoppelt)
+unfoldable pub sha256_block_spec : List ℕ → List ℕ → List ℕ
+sha256_block_spec st _ = st
+
+unfoldable pub sha256_bytes : List ℕ → List ℕ
+sha256_bytes _ = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
+
+unfoldable pub encode_audit_128 : AuditRecord → List ℕ
+encode_audit_128 _ = []

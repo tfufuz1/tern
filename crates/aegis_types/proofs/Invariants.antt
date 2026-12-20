@@ -1,0 +1,45 @@
+-- aegis_types/proofs/Invariants.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.aegis_types.crate.given use
+  serialize_audit_record-given, sha256_compress-given, sha256_hash_slice-given
+from RattleGenerated.Prelude use length, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+
+abbrev pub sha256_compress {𝓁} : sha256_compress-given {𝓁, _}
+sha256_compress = record {
+  load_w = λ now. now.i ≤ 16;
+  load_w-measure = λ now. 16 - now.i;
+  sched_w = λ now. (16 ≤ now.j) × (now.j ≤ 64);
+  sched_w-measure = λ now. 64 - now.j;
+  rounds = λ now. now.r ≤ 64;
+  rounds-measure = λ now. 64 - now.r;
+}
+
+abbrev pub sha256_hash_slice {𝓁} : sha256_hash_slice-given {𝓁, _}
+sha256_hash_slice = record {
+  full_blocks = λ now. now.offset ≤ length now.buf.now;
+  full_blocks-measure = λ now. length now.buf - now.offset;
+  copy_blk = λ now. (now.k ≤ 64) × (now.offset + 64 ≤ length now.buf.now);
+  copy_blk-measure = λ now. 64 - now.k;
+  copy_tail = λ now. (now.t ≤ now.rem) × (now.offset + now.rem ≡ length now.buf.now);
+  copy_tail-measure = λ now. now.rem - now.t;
+  write_len = λ now. now.p ≤ 8;
+  write_len-measure = λ now. 8 - now.p;
+  pack_out = λ now. now.w_idx ≤ 8;
+  pack_out-measure = λ now. 8 - now.w_idx;
+}
+
+abbrev pub serialize_audit_record {𝓁} : serialize_audit_record-given {𝓁, _}
+serialize_audit_record = record {
+  ser_u64 = λ now. now.w ≤ 7;
+  ser_u64-measure = λ now. 7 - now.w;
+  ser_u64_b = λ now. (now.w < 7) × (now.b ≤ 8);
+  ser_u64_b-measure = λ now. 8 - now.b;
+  ser_u32 = λ now. now.b4 ≤ 4;
+  ser_u32-measure = λ now. 4 - now.b4;
+  ser_prev = λ now. now.h ≤ 32;
+  ser_prev-measure = λ now. 32 - now.h;
+  ser_verdict = λ now. now.v ≤ 24;
+  ser_verdict-measure = λ now. 24 - now.v;
+}

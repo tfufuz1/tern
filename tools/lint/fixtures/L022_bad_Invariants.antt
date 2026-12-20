@@ -1,0 +1,2 @@
+from Prim.Native.Nat use ℕ
+pub f : ℕ → ℕ

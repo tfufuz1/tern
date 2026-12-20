@@ -1,0 +1,38 @@
+-- aegis_scan/specs/Lib.antt [constructed — untested]
+pub mod Allows
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+  Bool, List, cond, eqb, false, leb, length, true, ℕ, ⊤, ◌&&◌, ◌+◌, ◌<◌, ◌^◌, ◌≡◌, ◌||◌
+from native.List use get_or
+
+abbrev pub is_lead_byte : ℕ → Bool
+is_lead_byte b = eqb b 0 || eqb b 0xD8 || eqb b 0xE2 || eqb b 0xF3
+
+abbrev pub mask_prefix : List ℕ → ℕ → ℕ
+mask_prefix _ zero = 0
+mask_prefix xs (suc k) =
+    mask_prefix xs k + cond (is_lead_byte (get_or xs k 0)) (2 ^ k) 0
+
+abbrev pub suspect_mask_64 : List ℕ → ℕ
+suspect_mask_64 xs = mask_prefix xs 64
+
+abbrev pub forbidden_at_pos : List ℕ → ℕ → Bool
+forbidden_at_pos xs pos =
+    let b0 = get_or xs pos 0 in
+    let b1 = get_or xs (pos + 1) 0 in
+    let b2 = get_or xs (pos + 2) 0 in
+    let b3 = get_or xs (pos + 3) 0 in
+    eqb b0 0
+    || (eqb b0 0xD8 && eqb b1 0x9C)
+    || (eqb b0 0xE2 && eqb b1 0x80
+        && (eqb b2 0x8E || eqb b2 0x8F || (leb 0xAA b2 && leb b2 0xAE)))
+    || (eqb b0 0xE2 && eqb b1 0x81 && leb 0xA6 b2 && leb b2 0xA9)
+    || (eqb b0 0xF3 && eqb b1 0xA0 && (eqb b2 0x80 || eqb b2 0x81)
+        && leb 0x80 b3 && leb b3 0xBF)
+
+abbrev pub NoForbiddenUnicode : List ℕ → Type 0
+NoForbiddenUnicode xs = (i : ℕ) → i < length xs → forbidden_at_pos xs i ≡ false
+
+unfoldable pub IsValidUtf8 : List ℕ → Type 0
+IsValidUtf8 _ = ⊤

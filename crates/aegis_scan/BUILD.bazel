@@ -1,0 +1,23 @@
+# aegis_scan/BUILD.bazel [constructed — untested]
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "aegis_scan",
+    deps = [
+        "//crates/aegis_types",
+        "@rattle//library/std",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# KD-07: AVX-512 acceleration is an explicit variant. The default target above runs the Rattle
+# reference body of `scan_block_suspect_mask`. Same crate, dotted variant name (RLS-18.1).
+rattle_library(
+    name = "aegis_scan.avx512",
+    deps = [
+        "//crates/aegis_types",
+        "@rattle//library/std",
+    ],
+    processor = "x86-64-v4+vbmi2+vnni+vpopcntdq",
+    visibility = ["//visibility:public"],
+)

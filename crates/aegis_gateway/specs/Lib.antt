@@ -1,0 +1,29 @@
+-- aegis_gateway/specs/Lib.antt [constructed — untested]
+pub mod Allows
+
+from Rattle.std.specs.System.Io use Exchange, is_transfer, is_vectored
+from RattleGenerated.Prelude use Bool, List, true, ℕ, ◌≡◌, ◌⊎◌, ◌||◌
+from std.List use all
+
+abbrev pub IsAllowedReadFd : ℕ → Type 0
+IsAllowedReadFd fd = (fd ≡ 3) ⊎ (fd ≡ 6)
+
+abbrev pub IsAllowedWriteFd : ℕ → Type 0
+IsAllowedWriteFd fd = (fd ≡ 4) ⊎ (fd ≡ 5) ⊎ (fd ≡ 7)
+
+abbrev pub is_gateway_io : Exchange → Bool
+is_gateway_io call =
+    is_transfer "read" 3 call || is_transfer "read" 6 call
+    || is_transfer "write" 4 call || is_transfer "write" 5 call || is_transfer "write" 7 call
+    || is_vectored "writev" 4 call || is_vectored "writev" 5 call || is_vectored "writev" 7 call
+
+abbrev pub OnlyAllowedGatewayCalls : List Exchange → Type 0
+OnlyAllowedGatewayCalls calls = all is_gateway_io calls ≡ true
+
+abbrev pub OnCourseGateway : List Exchange → Type 0
+OnCourseGateway calls = OnlyAllowedGatewayCalls calls
+
+abbrev pub ExitsGateway : List Exchange → ℕ → Type 0
+ExitsGateway calls status =
+    OnlyAllowedGatewayCalls calls
+    × ((status ≡ 0) ⊎ (status ≡ 1) ⊎ (status ≡ 2))

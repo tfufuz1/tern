@@ -1,0 +1,12 @@
+# aegis_escrow/BUILD.bazel [constructed — untested]
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "aegis_escrow",
+    deps = [
+        "//crates/aegis_types",
+        "//crates/aegis_policy",
+        "@rattle//library/std",
+    ],
+    visibility = ["//visibility:public"],
+)

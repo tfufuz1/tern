@@ -1,0 +1,19 @@
+-- aegis_escrow/proofs/Invariants.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.aegis_escrow.crate.given use
+  impl-EscrowEngine-new-given, impl-EscrowEngine-reserve_once-given
+from std.Option use some
+from RattleGenerated.Prelude use ◌-◌, ◌≤◌
+
+abbrev pub impl-EscrowEngine-new {𝓁} : impl-EscrowEngine-new-given {𝓁, _}
+impl-EscrowEngine-new = record {
+  with_level-store-ghosts = record { level = some 2 };
+}
+
+abbrev pub impl-EscrowEngine-reserve_once {𝓁} : impl-EscrowEngine-reserve_once-given {𝓁, _}
+impl-EscrowEngine-reserve_once = record {
+  dup_scan = λ now. now.i ≤ now.guard.len × now.guard.len ≤ 256;
+  dup_scan-measure = λ now. now.guard.len - now.i;
+}

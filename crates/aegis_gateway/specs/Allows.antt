@@ -1,0 +1,10 @@
+-- aegis_gateway/specs/Allows.antt [constructed — untested]
+-- Hinweis: `main` und `io`-Funktionen werden durch `always io`/`ensures io` begrenzt.
+from Prim.Native.String use String
+from RattleDescriptions.Mode use Allowance, allocations
+from std.List use List, [], ◌∷◌
+
+abbrev pub allowances {𝓁} : List (String × Allowance {𝓁})
+allowances = [
+  ("", allocations),
+]

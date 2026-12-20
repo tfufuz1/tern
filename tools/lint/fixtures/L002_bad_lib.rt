@@ -1,0 +1,2 @@
+#![targets("x86_64-linux")]
+fn f(c: char) -> u8 { match c { #[allow(unreachable_patterns)] 'a' => 1, _ => 0 } }

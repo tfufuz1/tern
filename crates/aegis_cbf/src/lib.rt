@@ -1,0 +1,392 @@
+// aegis_cbf/src/lib.rt [constructed — untested]
+#![targets("x86_64-linux")]
+#![total]
+
+use aegis_types::{
+    ActuatorToken, AegisError, FsoeCrcBitOrder, FsoeCrcProfile, FsoeState, SafetyClass,
+};
+
+// --- ETG.5100 FSoE Command-Bytes ---
+pub const FSOE_CMD_RESET: u8 = 0x2A;
+pub const FSOE_CMD_SESSION: u8 = 0x4E;
+pub const FSOE_CMD_CONNECTION: u8 = 0x64;
+pub const FSOE_CMD_PARAMETER: u8 = 0x52;
+pub const FSOE_CMD_PROCESS_DATA: u8 = 0x36;
+pub const FSOE_CMD_FAILSAFE_DATA: u8 = 0x08;
+
+// --- ETG.5100 CRC-16 Polynome (0x139B7 normalisiert -> 0x39B7, reflektiert -> 0xED9C) ---
+pub const FSOE_POLY_MSB: u16 = 0x39B7;
+pub const FSOE_POLY_LSB_REF: u16 = 0xED9C;
+
+// --- 7-DoF Kinematik- & CBF-Konstanten (Festkomma urad / urad/s / us) ---
+pub const Q_MIN_URAD: i64 = -2890000;
+pub const Q_MAX_URAD: i64 = 2890000;
+pub const QD_MAX_URAD_S: i64 = 2170000;
+pub const ALPHA_MILLI: i64 = 5000;
+pub const DT_US: i64 = 1000;
+pub const V_TCP_CAP_UM_S: u64 = 2000000;
+pub const ARM_REACH_SUM_UM: u64 = 5985000;
+
+#[derive(Clone, Copy)]
+pub struct SsmConfig {
+    pub safety_class: SafetyClass,
+    pub v_h_um_s: u64,
+    pub t_r_us: u64,
+    pub a_brake_um_s2: u64,
+    pub c_intrusion_um: u64,
+    pub z_d_um: u64,
+    pub z_r_um: u64,
+    pub config_crc16: u16,
+}
+
+#[derive(Clone, Copy)]
+pub struct CbfSensorFrame {
+    pub q_cur_urad: [i64; 7],
+    pub qd_des_urad_s: [i64; 7],
+    pub d_human_um: u64,
+    pub cycle_ts_us: u64,
+    pub last_vla_ts_us: u64,
+    pub watchdog_limit_us: u32,
+    pub sensor_crc32: u32,
+}
+
+#[derive(Clone, Copy)]
+pub struct FsoeChannel {
+    pub state: FsoeState,
+    pub conn_id: u16,
+    pub prev_rx_crc0: u16,
+    pub prev_tx_crc0: u16,
+    pub virtual_seq: u16,
+    pub crc_profile: FsoeCrcProfile,
+}
+
+#[total]
+pub fn decode_cbf_sensor_frame_144(buf: &[u8; 144]) -> CbfSensorFrame {
+    let mut q_cur: [i64; 7] = [0; 7];
+    let mut qd_des: [i64; 7] = [0; 7];
+    let mut j: usize = 0;
+    'dec_joints: while j < 7 {
+        q_cur[j] = read_u64_144(buf, j * 8).cast_signed();
+        qd_des[j] = read_u64_144(buf, 56 + j * 8).cast_signed();
+        j += 1;
+    }
+    CbfSensorFrame {
+        q_cur_urad: q_cur,
+        qd_des_urad_s: qd_des,
+        d_human_um: read_u64_144(buf, 112),
+        cycle_ts_us: read_u64_144(buf, 120),
+        last_vla_ts_us: read_u64_144(buf, 128),
+        watchdog_limit_us: read_u32_144(buf, 136),
+        sensor_crc32: read_u32_144(buf, 140),
+    }
+}
+
+#[total]
+fn read_u32_144(buf: &[u8; 144], off: usize) -> u32
+    requires { off + 4 ≤ 144 }
+{
+    (buf[off] as u32)
+        | ((buf[off + 1] as u32) << 8)
+        | ((buf[off + 2] as u32) << 16)
+        | ((buf[off + 3] as u32) << 24)
+}
+
+#[total]
+fn read_u64_144(buf: &[u8; 144], off: usize) -> u64
+    requires { off + 8 ≤ 144 }
+{
+    (read_u32_144(buf, off) as u64) | ((read_u32_144(buf, off + 4) as u64) << 32)
+}
+
+#[total]
+pub fn ceil_div_u64(num: u64, den: u64) -> u64
+    requires { (0 < den) × (num + den < 2 ^ 63) }
+    ensures { result ≡ specs.ceil_div num den }
+{
+    (num + (den - 1)) / den
+}
+
+#[total]
+pub fn ssm_base_dist_um(cfg: &SsmConfig) -> u64
+    requires { specs.ValidSsmConfig cfg.now }
+    ensures { result ≡ specs.ssm_base cfg.now }
+{
+    ceil_div_u64(cfg.v_h_um_s * cfg.t_r_us, 1000000)
+        + cfg.c_intrusion_um
+        + cfg.z_d_um
+        + cfg.z_r_um
+}
+
+#[total]
+pub fn ssm_required_dist_um(v_r: u64, cfg: &SsmConfig) -> u64
+    requires { (v_r ≤ 2000000) × specs.ValidSsmConfig cfg.now }
+    ensures { result ≡ specs.ssm_dist v_r cfg.now }
+{
+    let base = ssm_base_dist_um(cfg);
+    let t1 = ceil_div_u64(cfg.v_h_um_s * v_r, cfg.a_brake_um_s2);
+    let t2 = ceil_div_u64(v_r * cfg.t_r_us, 1000000);
+    let t3 = ceil_div_u64(v_r * v_r, 2 * cfg.a_brake_um_s2);
+    base + t1 + t2 + t3
+}
+
+/// ISO 10218-2:2025 Annex L: 22-Iterationen-Binaersuche (total, O(1), exakt konservativ).
+#[total]
+pub fn ssm_max_speed_um_s(d_human_um: u64, cfg: &SsmConfig) -> u64
+    requires { specs.ValidSsmConfig cfg.now }
+    ensures cap_bound { result ≤ 2000000 }
+    ensures standstill { d_human_um ≤ specs.ssm_base cfg.now → result ≡ 0 }
+    ensures safe_dist { 0 < result → specs.ssm_dist result cfg.now ≤ d_human_um }
+{
+    if d_human_um <= ssm_base_dist_um(cfg) {
+        return 0;
+    }
+    let mut lo: u64 = 0;
+    let mut hi: u64 = V_TCP_CAP_UM_S;
+    let mut iter: usize = 0;
+    'ssm_bsearch: while iter < 22 {
+        let mid = lo + ((hi - lo) + 1) / 2;
+        if ssm_required_dist_um(mid, cfg) <= d_human_um {
+            lo = mid;
+        } else if mid > 0 {
+            hi = mid - 1;
+        } else {
+            hi = 0;
+        }
+        iter += 1;
+    }
+    lo
+}
+
+/// Diskretzeit-CBF fuer ein Gelenk: akzeptiert BELIEBIGES i64 (adversarial VLA) ohne Vorbedingung auf qd_des.
+#[total]
+pub fn cbf_project_joint_vel(q_urad: i64, qd_des_urad_s: i64, qd_cap_urad_s: i64) -> i64
+    requires in_safe_set { (specs.q_min_z ≤ℤ q_urad) × (q_urad ≤ℤ specs.q_max_z) }
+    requires valid_cap { (pos 0 ≤ℤ qd_cap_urad_s) × (qd_cap_urad_s ≤ℤ specs.qd_max_z) }
+    ensures forward_inv { specs.JointForwardInvariant q_urad qd_cap_urad_s result }
+{
+    let h_hi = Q_MAX_URAD - q_urad;
+    let h_lo = q_urad - Q_MIN_URAD;
+    let upper_cbf = (ALPHA_MILLI * h_hi) / 1000;
+    let lower_cbf = -((ALPHA_MILLI * h_lo) / 1000);
+    let upper = if qd_cap_urad_s < upper_cbf { qd_cap_urad_s } else { upper_cbf };
+    let lower = if -qd_cap_urad_s > lower_cbf { -qd_cap_urad_s } else { lower_cbf };
+    if qd_des_urad_s < lower {
+        lower
+    } else if qd_des_urad_s > upper {
+        upper
+    } else {
+        qd_des_urad_s
+    }
+}
+
+/// Vollstaendiger 7-DoF-Sicherheitsfilter: erzeugt lineares `ActuatorToken` (bei Watchdog/E-Stop -> 0-Vektor).
+#[total]
+pub fn filter_7dof_and_mint_token(
+    frame: &CbfSensorFrame,
+    cfg: &SsmConfig,
+    cycle_seq: u32,
+    estop_active: bool,
+    sensor_hash: u64,
+) -> ActuatorToken
+    requires { specs.ValidSsmConfig cfg.now }
+    ensures safe_all_joints { specs.AllJointsWithinCap result }
+{
+    let watchdog_ok = frame.cycle_ts_us >= frame.last_vla_ts_us
+        && (frame.cycle_ts_us - frame.last_vla_ts_us) <= (frame.watchdog_limit_us as u64);
+    let v_tcp_um = if estop_active || !watchdog_ok {
+        0
+    } else {
+        ssm_max_speed_um_s(frame.d_human_um, cfg)
+    };
+    let joint_cap_u64 = (v_tcp_um * 1000000) / ARM_REACH_SUM_UM;
+    let qd_cap_i64 = if joint_cap_u64 > (QD_MAX_URAD_S as u64) {
+        QD_MAX_URAD_S
+    } else {
+        joint_cap_u64 as i64
+    };
+    let mut qd_out: [i32; 7] = [0; 7];
+    let mut j: usize = 0;
+    'proj_joints: while j < 7 {
+        let q = frame.q_cur_urad[j];
+        if q < Q_MIN_URAD || q > Q_MAX_URAD || v_tcp_um == 0 {
+            qd_out[j] = 0;
+        } else {
+            let safe_v = cbf_project_joint_vel(q, frame.qd_des_urad_s[j], qd_cap_i64);
+            qd_out[j] = safe_v as i32;
+        }
+        j += 1;
+    }
+    let flags: u16 = (if estop_active { 0x0001 } else { 0 })
+        | (if watchdog_ok { 0x0002 } else { 0 })
+        | (if v_tcp_um == 0 { 0x0004 } else { 0x0008 });
+    ActuatorToken {
+        cycle_seq,
+        qd_safe_urad_s: qd_out,
+        v_tcp_cap_mm_s: (v_tcp_um / 1000) as u16,
+        safety_flags: flags,
+        sensor_hash,
+    }
+}
+
+#[total]
+pub fn fsoe_crc16_byte(crc_in: u16, byte: u8, bit_order: FsoeCrcBitOrder) -> u16
+    ensures { result ≡ specs.fsoe_crc_step crc_in byte bit_order }
+{
+    match bit_order {
+        FsoeCrcBitOrder::MsbNormal0x39B7 => {
+            let mut crc = crc_in ^ ((byte as u16) << 8);
+            let mut bit: usize = 0;
+            'crc_msb: while bit < 8 {
+                if (crc & 0x8000) != 0 {
+                    crc = (crc << 1) ^ FSOE_POLY_MSB;
+                } else {
+                    crc = crc << 1;
+                }
+                bit += 1;
+            }
+            crc
+        }
+        FsoeCrcBitOrder::LsbReflected0xED9C => {
+            let mut crc = crc_in ^ (byte as u16);
+            let mut bit: usize = 0;
+            'crc_lsb: while bit < 8 {
+                if (crc & 1) != 0 {
+                    crc = (crc >> 1) ^ FSOE_POLY_LSB_REF;
+                } else {
+                    crc = crc >> 1;
+                }
+                bit += 1;
+            }
+            crc
+        }
+    }
+}
+
+#[total]
+pub fn fsoe_next_virtual_seq(seq: u16) -> u16
+    requires { 1 ≤ seq }
+    ensures { (1 ≤ result) × (result ≤ 65535) }
+{
+    if seq == 65535 { 1 } else { seq + 1 }
+}
+
+/// Konsumiert das lineare `ActuatorToken` exakt einmal und packt die 67-Byte-ETG.5100-FSoE-PDU.
+#[total]
+pub fn pack_fsoe_pdu_67(
+    chan: &mut FsoeChannel,
+    token: ActuatorToken,
+    out_pdu: &mut [u8; 67],
+) -> Result<u16, AegisError>
+    requires seq_valid { 1 ≤ chan.old.virtual_seq }
+    ensures seq_kept { 1 ≤ chan.new.virtual_seq }
+{
+    let ActuatorToken {
+        cycle_seq: _cseq,
+        qd_safe_urad_s,
+        v_tcp_cap_mm_s,
+        safety_flags,
+        sensor_hash: _sh,
+    } = token;
+
+    let cmd: u8 = match chan.state {
+        FsoeState::Data => {
+            if (safety_flags & 0x0001) != 0 || (safety_flags & 0x0002) == 0 {
+                FSOE_CMD_FAILSAFE_DATA
+            } else {
+                FSOE_CMD_PROCESS_DATA
+            }
+        }
+        FsoeState::FailSafeData => FSOE_CMD_FAILSAFE_DATA,
+        FsoeState::Reset => FSOE_CMD_RESET,
+        FsoeState::Session => FSOE_CMD_SESSION,
+        FsoeState::Connection => FSOE_CMD_CONNECTION,
+        FsoeState::Parameter => FSOE_CMD_PARAMETER,
+    };
+
+    let mut safe_data: [u8; 32] = [0; 32];
+    if cmd == FSOE_CMD_PROCESS_DATA {
+        let mut j: usize = 0;
+        'pack_qd: while j < 7 {
+            let bits = qd_safe_urad_s[j].cast_unsigned();
+            safe_data[j * 4] = (bits & 0xff) as u8;
+            safe_data[j * 4 + 1] = ((bits >> 8) & 0xff) as u8;
+            safe_data[j * 4 + 2] = ((bits >> 16) & 0xff) as u8;
+            safe_data[j * 4 + 3] = ((bits >> 24) & 0xff) as u8;
+            j += 1;
+        }
+        safe_data[28] = (v_tcp_cap_mm_s & 0xff) as u8;
+        safe_data[29] = ((v_tcp_cap_mm_s >> 8) & 0xff) as u8;
+        safe_data[30] = (safety_flags & 0xff) as u8;
+        safe_data[31] = ((safety_flags >> 8) & 0xff) as u8;
+    }
+
+    let mut seq = fsoe_next_virtual_seq(chan.virtual_seq);
+    let mut crc0 = compute_crc0(
+        cmd, safe_data[0], safe_data[1], chan.prev_rx_crc0, chan.conn_id, seq, chan.crc_profile,
+    );
+    if crc0 == chan.prev_tx_crc0 {
+        seq = fsoe_next_virtual_seq(seq);
+        crc0 = compute_crc0(
+            cmd, safe_data[0], safe_data[1], chan.prev_rx_crc0, chan.conn_id, seq, chan.crc_profile,
+        );
+    }
+    chan.virtual_seq = seq;
+    chan.prev_tx_crc0 = crc0;
+
+    out_pdu[0] = cmd;
+    out_pdu[1] = safe_data[0];
+    out_pdu[2] = safe_data[1];
+    out_pdu[3] = (crc0 & 0xff) as u8;
+    out_pdu[4] = ((crc0 >> 8) & 0xff) as u8;
+
+    let mut blk: usize = 1;
+    'interleave: while blk < 16 {
+        let d_lo = safe_data[blk * 2];
+        let d_hi = safe_data[blk * 2 + 1];
+        let mut c = fsoe_crc16_byte(crc0, blk as u8, chan.crc_profile.bit_order);
+        c = fsoe_crc16_byte(c, d_lo, chan.crc_profile.bit_order);
+        c = fsoe_crc16_byte(c, d_hi, chan.crc_profile.bit_order);
+        let base = 1 + blk * 4;
+        out_pdu[base] = d_lo;
+        out_pdu[base + 1] = d_hi;
+        out_pdu[base + 2] = (c & 0xff) as u8;
+        out_pdu[base + 3] = ((c >> 8) & 0xff) as u8;
+        blk += 1;
+    }
+    out_pdu[65] = (chan.conn_id & 0xff) as u8;
+    out_pdu[66] = ((chan.conn_id >> 8) & 0xff) as u8;
+    Ok(crc0)
+}
+
+#[total]
+fn compute_crc0(
+    cmd: u8,
+    d0: u8,
+    d1: u8,
+    prev_rx_crc0: u16,
+    conn_id: u16,
+    seq: u16,
+    profile: FsoeCrcProfile,
+) -> u16 {
+    let inputs: [u8; 12] = [
+        cmd,
+        d0,
+        d1,
+        (prev_rx_crc0 & 0xff) as u8,
+        ((prev_rx_crc0 >> 8) & 0xff) as u8,
+        (conn_id & 0xff) as u8,
+        ((conn_id >> 8) & 0xff) as u8,
+        (seq & 0xff) as u8,
+        ((seq >> 8) & 0xff) as u8,
+        0,
+        0,
+        0,
+    ];
+    let mut crc = profile.initial_seed;
+    let mut i: usize = 0;
+    'crc0_bytes: while i < 12 {
+        crc = fsoe_crc16_byte(crc, inputs[i], profile.bit_order);
+        i += 1;
+    }
+    crc
+}

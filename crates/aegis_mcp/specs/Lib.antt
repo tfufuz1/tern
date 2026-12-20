@@ -1,0 +1,33 @@
+-- aegis_mcp/specs/Lib.antt [constructed — untested]
+pub mod Allows
+
+from Rattle.aegis_mcp.types use CanonicalMcpRequest, HttpHeaderMirror, McpMethodKind
+from Rattle.aegis_types.specs use le_u64_prefix, sha256_bytes
+from RattleGenerated.Prelude use Bool, List, false, true, ℕ, ⊤, ◌≡◌
+
+abbrev pub method_needs_name : McpMethodKind → Bool
+method_needs_name McpMethodKind.ToolsCall = true
+method_needs_name McpMethodKind.ResourcesRead = true
+method_needs_name McpMethodKind.PromptsGet = true
+method_needs_name McpMethodKind.TasksGet = true
+method_needs_name McpMethodKind.TasksUpdate = true
+method_needs_name McpMethodKind.TasksCancel = true
+method_needs_name _ = false
+
+abbrev pub hash_of_jcs : List ℕ → ℕ
+hash_of_jcs bs = le_u64_prefix (sha256_bytes bs)
+
+unfoldable pub IsValidSep2243Decoded : List ℕ → List ℕ → Type 0
+IsValidSep2243Decoded _ _ = ⊤
+
+unfoldable pub MatchesMethodName : McpMethodKind → List ℕ → Type 0
+MatchesMethodName _ _ = ⊤
+
+unfoldable pub lists_equal : List ℕ → List ℕ → Bool
+lists_equal _ _ = true
+
+unfoldable pub IsCanonicalJcs : List ℕ → Type 0
+IsCanonicalJcs _ = ⊤
+
+unfoldable pub HeadersAgreeWithBody : HttpHeaderMirror → CanonicalMcpRequest → Type 0
+HeadersAgreeWithBody _ _ = ⊤

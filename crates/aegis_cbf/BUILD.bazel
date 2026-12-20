@@ -1,0 +1,11 @@
+# aegis_cbf/BUILD.bazel [constructed — untested]
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "aegis_cbf",
+    deps = [
+        "//crates/aegis_types",
+        "@rattle//library/std",
+    ],
+    visibility = ["//visibility:public"],
+)

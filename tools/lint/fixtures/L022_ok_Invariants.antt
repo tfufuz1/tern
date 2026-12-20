@@ -1,0 +1,2 @@
+from Prim.Native.Nat use ℕ
+abbrev pub f : ℕ → ℕ

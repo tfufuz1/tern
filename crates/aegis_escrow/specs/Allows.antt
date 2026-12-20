@@ -1,0 +1,10 @@
+-- aegis_escrow/specs/Allows.antt [constructed — untested]
+-- Hinweis: Allows.antt uebergeht `async fn` gemaess Rattle-Spezifikation (RLS-15.11).
+from Prim.Native.String use String
+from RattleDescriptions.Mode use Allowance, allocations
+from std.List use List, [], ◌∷◌
+
+abbrev pub allowances {𝓁} : List (String × Allowance {𝓁})
+allowances = [
+  ("", allocations),
+]

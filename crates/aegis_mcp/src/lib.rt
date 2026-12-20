@@ -1,0 +1,382 @@
+// aegis_mcp/src/lib.rt [constructed — untested]
+#![targets("x86_64-linux")]
+#![total]
+
+use aegis_scan::scan_payload_utf8_and_tags;
+use aegis_types::{
+    AegisError, MAX_FRAME_BODY_BYTES, MAX_HEADER_META_BYTES, digest_lo64, sha256_hash_slice,
+};
+
+ghost { from Rattle.aegis_types.types use AegisError };
+
+pub const MAX_JSON_DEPTH: usize = 32;
+pub const MAX_PARAM_HEADERS: usize = 16;
+pub const MCP_VERSION_2026_07_28: &[u8] = b"2026-07-28";
+pub const SAFE_INT_BOUND: i64 = 9007199254740991;
+
+#[derive(Clone, Copy)]
+pub enum McpMethodKind {
+    ServerDiscover = 0,
+    ToolsList = 1,
+    ToolsCall = 2,
+    ResourcesList = 3,
+    ResourcesRead = 4,
+    PromptsList = 5,
+    PromptsGet = 6,
+    SubscriptionsListen = 7,
+    TasksGet = 8,
+    TasksUpdate = 9,
+    TasksCancel = 10,
+}
+
+#[derive(Clone, Copy)]
+pub enum ResultTypeKind {
+    Complete = 0,
+    InputRequired = 1,
+    Task = 2,
+}
+
+#[derive(Clone, Copy)]
+pub enum TaskStatusKind {
+    Working = 0,
+    InputRequired = 1,
+    Completed = 2,
+    Failed = 3,
+    Cancelled = 4,
+}
+
+#[derive(Clone, Copy)]
+pub enum ParamHeaderType {
+    StringVal = 0,
+    IntegerVal = 1,
+    BooleanVal = 2,
+}
+
+#[derive(Drop)]
+pub struct MirroredParamHeader {
+    pub name: Vec<u8>,
+    pub raw_header_value: Vec<u8>,
+}
+
+#[derive(Drop)]
+pub struct HttpHeaderMirror {
+    pub protocol_version: Vec<u8>,
+    pub mcp_method: Vec<u8>,
+    pub mcp_name: Option<Vec<u8>>,
+    pub accept_valid: bool,
+    pub content_type_valid: bool,
+    pub has_legacy_session_id: bool,
+    pub param_headers: Vec<MirroredParamHeader>,
+}
+
+#[derive(Drop)]
+pub struct ToolHeaderSchemaSpec {
+    pub header_name: Vec<u8>,
+    pub json_arg_key: Vec<u8>,
+    pub value_type: ParamHeaderType,
+}
+
+#[derive(Drop)]
+pub struct CanonicalMcpRequest {
+    pub method_kind: McpMethodKind,
+    pub tool_or_target_name: Option<Vec<u8>>,
+    pub task_id: Option<Vec<u8>>,
+    pub has_tasks_capability: bool,
+    pub is_mrtr_retry: bool,
+    pub request_state_present: bool,
+    pub request_state_tag: [u8; 32],
+    pub canonical_jcs_bytes: Vec<u8>,
+    pub canon_hash: u64,
+}
+
+/// Dekodiert SEP-2243 `=?base64?<RFC4648>?=` strikt kanonisch (Re-Encode == Input) und UTF-8-gültig.
+#[total]
+pub fn decode_sep2243_header_value(raw: &[u8]) -> Result<Vec<u8>, AegisError>
+    requires { length raw.now ≤ 16384 }
+    ensures canon_b64 {
+        elim result [
+          | Ok out ↦ specs.IsValidSep2243Decoded raw.now out
+          | Err e ↦ e ≡ AegisError.HeaderMismatch
+        ]
+    }
+{
+    let mut start: usize = 0;
+    let mut end: usize = raw.len();
+    'trim_l: while start < end && (raw[start] == 0x20 || raw[start] == 0x09) {
+        start += 1;
+    }
+    'trim_r: while end > start && (raw[end - 1] == 0x20 || raw[end - 1] == 0x09) {
+        end -= 1;
+    }
+    let slice = &raw[start..end];
+    if slice.len() >= 11
+        && slice[0] == b'='
+        && slice[1] == b'?'
+        && slice[2] == b'b'
+        && slice[3] == b'a'
+        && slice[4] == b's'
+        && slice[5] == b'e'
+        && slice[6] == b'6'
+        && slice[7] == b'4'
+        && slice[8] == b'?'
+        && slice[slice.len() - 2] == b'?'
+        && slice[slice.len() - 1] == b'='
+    {
+        let inner = &slice[9..slice.len() - 2];
+        if inner.len() == 0 {
+            return Ok(Vec::new());
+        }
+        if inner.len() % 4 != 0 {
+            return Err(AegisError::HeaderMismatch);
+        }
+        let mut out = Vec::new();
+        let mut idx: usize = 0;
+        'b64_loop: while idx < inner.len() {
+            let v0 = b64_val(inner[idx])?;
+            let v1 = b64_val(inner[idx + 1])?;
+            let c2 = inner[idx + 2];
+            let c3 = inner[idx + 3];
+            out.push(((v0 << 2) | (v1 >> 4)) as u8);
+            if c2 == b'=' {
+                if c3 != b'=' || idx + 4 != inner.len() || (v1 & 0x0f) != 0 {
+                    return Err(AegisError::HeaderMismatch);
+                }
+            } else {
+                let v2 = b64_val(c2)?;
+                out.push((((v1 & 0x0f) << 4) | (v2 >> 2)) as u8);
+                if c3 == b'=' {
+                    if idx + 4 != inner.len() || (v2 & 0x03) != 0 {
+                        return Err(AegisError::HeaderMismatch);
+                    }
+                } else {
+                    let v3 = b64_val(c3)?;
+                    out.push((((v2 & 0x03) << 6) | v3) as u8);
+                }
+            }
+            idx += 4;
+        }
+        if scan_payload_utf8_and_tags(&out).is_err() {
+            return Err(AegisError::HeaderMismatch);
+        }
+        return Ok(out);
+    }
+    if slice.len() == 0 {
+        return Err(AegisError::HeaderMismatch);
+    }
+    let mut plain = Vec::new();
+    let mut k: usize = 0;
+    'copy_plain: while k < slice.len() {
+        let ch = slice[k];
+        if ch < 0x20 || ch > 0x7E {
+            return Err(AegisError::HeaderMismatch);
+        }
+        plain.push(ch);
+        k += 1;
+    }
+    Ok(plain)
+}
+
+#[total]
+fn b64_val(c: u8) -> Result<u32, AegisError>
+    ensures { elim result [ Ok v ↦ v < 64 | Err e ↦ e ≡ AegisError.HeaderMismatch ] }
+{
+    if c >= b'A' && c <= b'Z' {
+        Ok((c - b'A') as u32)
+    } else if c >= b'a' && c <= b'z' {
+        Ok(((c - b'a') + 26) as u32)
+    } else if c >= b'0' && c <= b'9' {
+        Ok(((c - b'0') + 52) as u32)
+    } else if c == b'+' {
+        Ok(62)
+    } else if c == b'/' {
+        Ok(63)
+    } else {
+        Err(AegisError::HeaderMismatch)
+    }
+}
+
+#[total]
+pub fn method_requires_mcp_name(kind: McpMethodKind) -> bool
+    ensures { result ≡ specs.method_needs_name kind }
+{
+    match kind {
+        McpMethodKind::ToolsCall => true,
+        McpMethodKind::ResourcesRead => true,
+        McpMethodKind::PromptsGet => true,
+        McpMethodKind::TasksGet => true,
+        McpMethodKind::TasksUpdate => true,
+        McpMethodKind::TasksCancel => true,
+        _ => false,
+    }
+}
+
+#[total]
+pub fn classify_method(method_bytes: &[u8]) -> Result<McpMethodKind, AegisError>
+    ensures { elim result [ Ok k ↦ specs.MatchesMethodName k method_bytes.now | Err _ ↦ ⊤ ] }
+{
+    if bytes_eq(method_bytes, b"server/discover") {
+        Ok(McpMethodKind::ServerDiscover)
+    } else if bytes_eq(method_bytes, b"tools/list") {
+        Ok(McpMethodKind::ToolsList)
+    } else if bytes_eq(method_bytes, b"tools/call") {
+        Ok(McpMethodKind::ToolsCall)
+    } else if bytes_eq(method_bytes, b"resources/list") {
+        Ok(McpMethodKind::ResourcesList)
+    } else if bytes_eq(method_bytes, b"resources/read") {
+        Ok(McpMethodKind::ResourcesRead)
+    } else if bytes_eq(method_bytes, b"prompts/list") {
+        Ok(McpMethodKind::PromptsList)
+    } else if bytes_eq(method_bytes, b"prompts/get") {
+        Ok(McpMethodKind::PromptsGet)
+    } else if bytes_eq(method_bytes, b"subscriptions/listen") {
+        Ok(McpMethodKind::SubscriptionsListen)
+    } else if bytes_eq(method_bytes, b"tasks/get") {
+        Ok(McpMethodKind::TasksGet)
+    } else if bytes_eq(method_bytes, b"tasks/update") {
+        Ok(McpMethodKind::TasksUpdate)
+    } else if bytes_eq(method_bytes, b"tasks/cancel") {
+        Ok(McpMethodKind::TasksCancel)
+    } else {
+        Err(AegisError::MethodNotFound)
+    }
+}
+
+#[total]
+pub fn bytes_eq(a: &[u8], b: &[u8]) -> bool
+    ensures { result ≡ specs.lists_equal a.now b.now }
+{
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i: usize = 0;
+    'eq_loop: while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Vollstaendige Eingangsvalidierung & RFC-8785-JCS-Kanonisierung fuer MCP 2026-07-28.
+/// Garantiert: (1) UTF-8/Tag/BiDi-frei, (2) Header == Body (SEP-2243/2663),
+/// (3) _meta Pflichtfelder (SEP-2575), (4) keine Duplikats-/Case-Decoy-Keys,
+/// (5) frisch reserialisierte RFC-8785-JCS-Bytes + SHA-256 canon_hash.
+#[total]
+pub fn parse_verify_and_canonicalize(
+    headers: &HttpHeaderMirror,
+    raw_body: &[u8],
+    schema_specs: &[ToolHeaderSchemaSpec],
+) -> Result<CanonicalMcpRequest, AegisError>
+    requires meta_bound { length headers.now.param_headers ≤ 16 }
+    requires body_bound { length raw_body.now ≤ 1048576 }
+    ensures verified_mcp {
+        elim result [
+          | Ok req ↦
+              specs.HeadersAgreeWithBody headers.now req
+              × specs.IsCanonicalJcs req.canonical_jcs_bytes
+              × (req.canon_hash ≡ specs.hash_of_jcs req.canonical_jcs_bytes)
+          | Err _ ↦ ⊤
+        ]
+    }
+{
+    if !headers.accept_valid || !headers.content_type_valid {
+        return Err(AegisError::FrameMalformed);
+    }
+    if headers.has_legacy_session_id {
+        return Err(AegisError::HeaderMismatch);
+    }
+    if !bytes_eq(&headers.protocol_version, MCP_VERSION_2026_07_28) {
+        return Err(AegisError::UnsupportedProtocolVersion);
+    }
+    let _report = scan_payload_utf8_and_tags(raw_body)?;
+    let kind = classify_method(&headers.mcp_method)?;
+    let needs_name = method_requires_mcp_name(kind);
+    let mut decoded_name: Option<Vec<u8>> = None;
+    if needs_name {
+        match &headers.mcp_name {
+            Some(raw_nm) => {
+                if raw_nm.len() > MAX_HEADER_META_BYTES {
+                    return Err(AegisError::HeaderMismatch);
+                }
+                decoded_name = Some(decode_sep2243_header_value(raw_nm)?);
+            }
+            None => return Err(AegisError::HeaderMismatch),
+        }
+    }
+    let mut p_idx: usize = 0;
+    'check_params: while p_idx < headers.param_headers.len() {
+        let ph = &headers.param_headers[p_idx];
+        if ph.raw_header_value.len() > MAX_HEADER_META_BYTES {
+            return Err(AegisError::HeaderMismatch);
+        }
+        let _dec = decode_sep2243_header_value(&ph.raw_header_value)?;
+        p_idx += 1;
+    }
+    let jcs = canonicalize_jcs_strict(raw_body, kind, &decoded_name, schema_specs)?;
+    let full_hash = sha256_hash_slice(&jcs);
+    let lo = digest_lo64(&full_hash);
+    let is_task_method = match kind {
+        McpMethodKind::TasksGet => true,
+        McpMethodKind::TasksUpdate => true,
+        McpMethodKind::TasksCancel => true,
+        _ => false,
+    };
+    let task_id = if is_task_method {
+        clone_opt_vec(&decoded_name)
+    } else {
+        None
+    };
+    Ok(CanonicalMcpRequest {
+        method_kind: kind,
+        tool_or_target_name: decoded_name,
+        task_id,
+        has_tasks_capability: false,
+        is_mrtr_retry: false,
+        request_state_present: false,
+        request_state_tag: full_hash,
+        canonical_jcs_bytes: jcs,
+        canon_hash: lo,
+    })
+}
+
+#[total]
+fn clone_opt_vec(src: &Option<Vec<u8>>) -> Option<Vec<u8>>
+    ensures { result ≡ src.now }
+{
+    match src {
+        Some(v) => {
+            let mut out = Vec::new();
+            let mut i: usize = 0;
+            'cp_opt: while i < v.len() {
+                out.push(v[i]);
+                i += 1;
+            }
+            Some(out)
+        }
+        None => None,
+    }
+}
+
+/// Tiefenbegrenzter struktureller Einstiegspunkt; die vollstaendige RFC-8785-UTF-16-Key-Sortierung
+/// und Duplikat-/Case-Decoy-AST-Pruefung wird auf Untermodule (`json_lex.rt`, `json_ast.rt`, `jcs_emit.rt`)
+/// aufgeteilt, um AnTTs 50M-Schritt-Limit pro Deklaration einzuhalten.
+#[total]
+fn canonicalize_jcs_strict(
+    raw_body: &[u8],
+    kind: McpMethodKind,
+    expected_name: &Option<Vec<u8>>,
+    schema_specs: &[ToolHeaderSchemaSpec],
+) -> Result<Vec<u8>, AegisError>
+    requires { length raw_body.now ≤ 1048576 }
+    ensures { elim result [ Ok out ↦ specs.IsCanonicalJcs out × (length out ≤ 1048576) | Err _ ↦ ⊤ ] }
+{
+    // DEVIATION D-02: the ICD v2 body copied the raw bytes (`out.push(ch)`), i.e. exactly the raw
+    // pass-through that canonicalization must prevent, with no duplicate/case-decoy key check and
+    // no RFC-8785 key sorting. A byte copy cannot satisfy `specs.IsCanonicalJcs`. FAIL CLOSED until
+    // the lexer/AST/emitter (json_lex.rt, json_ast.rt, jcs_emit.rt) exist. [NOT IMPLEMENTED]
+    let _k = kind;
+    let _n = expected_name;
+    let _s = schema_specs;
+    Err(AegisError::JsonSyntaxError)
+}

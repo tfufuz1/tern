@@ -1,0 +1,27 @@
+-- aegis_policy/proofs/Invariants.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.aegis_policy.crate.given use
+  impl-PolicyEngine-evaluate_and_mint-given, impl-PolicyEngine-new-given,
+  impl-SessionLedger-clear_all-given
+from std.Option use some
+from RattleGenerated.Prelude use ◌-◌, ◌≤◌
+
+abbrev pub impl-PolicyEngine-new {𝓁} : impl-PolicyEngine-new-given {𝓁, _}
+impl-PolicyEngine-new = record {
+  with_level-ledger-ghosts = record { level = some 3 };
+}
+
+abbrev pub impl-SessionLedger-clear_all {𝓁} : impl-SessionLedger-clear_all-given {𝓁, _}
+impl-SessionLedger-clear_all = record {
+  drain_slots = λ now. now.self.old.len ≤ 64;
+  drain_slots-measure = λ now. now.self.len;
+}
+
+abbrev pub impl-PolicyEngine-evaluate_and_mint {𝓁}
+    : impl-PolicyEngine-evaluate_and_mint-given {𝓁, _}
+impl-PolicyEngine-evaluate_and_mint = record {
+  find_sess = λ now. now.i ≤ now.guard.len × now.guard.len ≤ 64;
+  find_sess-measure = λ now. now.guard.len - now.i;
+}

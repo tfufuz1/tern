@@ -1,0 +1,9 @@
+-- aegis_escrow/specs/Lib.antt [constructed — untested]
+pub mod Allows
+
+from RattleGenerated.Prelude use List, Option, Some, ℕ, ◌<◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?
+
+abbrev pub AreFullIn {A : Type 0} : List (Option A) → ℕ → ℕ → Type 0
+AreFullIn slots lo hi =
+    (i : ℕ) → lo ≤ i → i < hi → (v : A) × (get_elem? slots i ≡ Some (Some v))

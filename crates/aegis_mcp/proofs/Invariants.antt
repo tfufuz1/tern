@@ -1,0 +1,44 @@
+-- aegis_mcp/proofs/Invariants.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.aegis_mcp.crate.given use
+  bytes_eq-given, canonicalize_jcs_strict-given, clone_opt_vec-given,
+  decode_sep2243_header_value-given, parse_verify_and_canonicalize-given
+from RattleGenerated.Prelude use length, ◌-◌, ◌≡◌, ◌≤◌
+
+abbrev pub decode_sep2243_header_value {𝓁} : decode_sep2243_header_value-given {𝓁, _}
+decode_sep2243_header_value = record {
+  trim_l = λ now. now.start ≤ now.end × now.end ≤ length now.raw.now;
+  trim_l-measure = λ now. now.end - now.start;
+  trim_r = λ now. now.start ≤ now.end × now.end ≤ length now.raw.now;
+  trim_r-measure = λ now. now.end - now.start;
+  b64_loop = λ now. now.idx ≤ length now.inner;
+  b64_loop-measure = λ now. length now.inner - now.idx;
+  copy_plain = λ now. now.k ≤ length now.slice;
+  copy_plain-measure = λ now. length now.slice - now.k;
+}
+
+abbrev pub bytes_eq {𝓁} : bytes_eq-given {𝓁, _}
+bytes_eq = record {
+  eq_loop = λ now. now.i ≤ length now.a.now × length now.a.now ≡ length now.b.now;
+  eq_loop-measure = λ now. length now.a - now.i;
+}
+
+abbrev pub clone_opt_vec {𝓁} : clone_opt_vec-given {𝓁, _}
+clone_opt_vec = record {
+  cp_opt = λ now. now.i ≤ length now.v;
+  cp_opt-measure = λ now. length now.v - now.i;
+}
+
+abbrev pub canonicalize_jcs_strict {𝓁} : canonicalize_jcs_strict-given {𝓁, _}
+canonicalize_jcs_strict = record {
+  jcs_walk = λ now. now.i ≤ length now.raw_body.now × length now.out ≡ now.i × now.depth ≤ 32;
+  jcs_walk-measure = λ now. length now.raw_body - now.i;
+}
+
+abbrev pub parse_verify_and_canonicalize {𝓁} : parse_verify_and_canonicalize-given {𝓁, _}
+parse_verify_and_canonicalize = record {
+  check_params = λ now. now.p_idx ≤ length now.headers.now.param_headers;
+  check_params-measure = λ now. length now.headers.param_headers - now.p_idx;
+}

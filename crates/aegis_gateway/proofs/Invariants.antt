@@ -1,0 +1,34 @@
+-- aegis_gateway/proofs/Invariants.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.aegis_gateway.crate.given use
+  impl-AuditChain-new-given, read_exact_144-given, read_exact_32-given,
+  read_exact_vec-given, write_all_fd-given
+from std.Option use some
+from RattleGenerated.Prelude use ⊤, ◌≤◌
+
+abbrev pub impl-AuditChain-new {𝓁} : impl-AuditChain-new-given {𝓁, _}
+impl-AuditChain-new = record {
+  with_level-state-ghosts = record { level = some 1 };
+}
+
+abbrev pub write_all_fd {𝓁} : write_all_fd-given {𝓁, _}
+write_all_fd = record {
+  write_loop = λ _. ⊤;
+}
+
+abbrev pub read_exact_32 {𝓁} : read_exact_32-given {𝓁, _}
+read_exact_32 = record {
+  read_hdr = λ now. now.filled ≤ 32;
+}
+
+abbrev pub read_exact_144 {𝓁} : read_exact_144-given {𝓁, _}
+read_exact_144 = record {
+  read_cbf = λ now. now.filled ≤ 144;
+}
+
+abbrev pub read_exact_vec {𝓁} : read_exact_vec-given {𝓁, _}
+read_exact_vec = record {
+  read_vec = λ now. now.filled ≤ now.expected;
+}

@@ -1,0 +1,242 @@
+// aegis_policy/src/lib.rt [constructed — untested]
+#![targets("x86_64-linux")]
+#![total]
+
+use aegis_mcp::CanonicalMcpRequest;
+use aegis_types::{
+    AegisError, ConfLevel, EscrowPermit, IntegLevel, PrincipalContext, SecurityLabel,
+    conf_rank, label_flows_to, label_join,
+};
+use std::cell::Seen;
+use std::slot::{self, Slot};
+use std::sync::{Leveled, Mutex};
+
+ghost { from Rattle.aegis_types.types use SecurityLabel };
+
+pub const MAX_SESSIONS: usize = 64;
+
+/// Trait mit Ghost-Member: Vertraege liegen strikt auf dem Trait, nie auf impl-Methoden (RLS-4.11/4.12).
+pub trait PolicyRule {
+    ghost permits: { Self → SecurityLabel → SecurityLabel → Bool };
+
+    #[total]
+    fn check_flow(&self, ctx: SecurityLabel, sink: SecurityLabel) -> bool
+        ensures { result ≡ permits self.now ctx sink };
+}
+
+#[derive(Clone, Copy)]
+pub struct FidesLatticeRule {
+    pub block_lethal_trifecta: bool,
+}
+
+impl PolicyRule for FidesLatticeRule {
+    ghost permits = { λ _ ctx sink. specs.fides_permits ctx sink };
+
+    #[total]
+    fn check_flow(&self, ctx: SecurityLabel, sink: SecurityLabel) -> bool {
+        let _flag = self.block_lethal_trifecta;
+        label_flows_to(ctx, sink)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct ToolPolicyEntry {
+    pub tool_id: u32,
+    pub required_scope_mask: u64,
+    pub sink_label: SecurityLabel,
+    pub reads_private_data: bool,
+    pub ingests_untrusted: bool,
+    pub can_egress_external: bool,
+    pub max_cost_uusd: u64,
+}
+
+#[derive(Drop)]
+pub struct SessionRecord {
+    pub session_id: u64,
+    pub principal_id: u64,
+    pub label: SecurityLabel,
+    pub saw_private_data: bool,
+    pub saw_untrusted_content: bool,
+    pub step_index: u32,
+    pub spent_uusd: u64,
+    pub cap_uusd: u64,
+    budget_cap: Seen<u64>,
+    ghost cap_pinned: { cap_uusd ≡ budget_cap.1 },
+    ghost within_budget: { spent_uusd ≤ budget_cap.1 },
+}
+
+#[derive(Drop)]
+pub struct SessionLedger {
+    slots: [Slot<SessionRecord>; 64],
+    len: usize,
+    ghost packed: { len ≤ 64 × specs.AreFullIn slots 0 len },
+}
+
+impl SessionLedger {
+    #[total]
+    pub fn new() -> SessionLedger
+        ensures { result.len ≡ 0 }
+    {
+        SessionLedger {
+            slots: slot::empty_array(),
+            len: 0,
+        }
+    }
+
+    #[total]
+    pub fn clear_all(&mut self)
+        ensures { self.new.len ≡ 0 }
+    {
+        'drain_slots: while self.len > 0 {
+            self.len -= 1;
+            let _rec = self.slots[self.len].take();
+        }
+    }
+}
+
+#[derive(Drop)]
+pub struct PolicyEngine {
+    pub ledger: Mutex<SessionLedger, Leveled>,
+    pub rule: FidesLatticeRule,
+}
+
+impl PolicyEngine {
+    #[total]
+    pub fn new() -> PolicyEngine
+        total_if { 3 < this-call.lock_limit }
+        panics_only_if { ⊥ }
+    {
+        let ledger = Mutex::with_level(SessionLedger::new());
+        PolicyEngine {
+            ledger,
+            rule: FidesLatticeRule { block_lethal_trifecta: true },
+        }
+    }
+
+    /// Prueft OAuth-Principal, FIDES-IFC-Verband, Lethal Trifecta und `Seen`-gepinntes Budget
+    /// unter Lock-Level 3, gibt ein lineares `EscrowPermit` aus und entriegelt per `guard.unlock()`.
+    pub fn evaluate_and_mint(
+        &self,
+        principal: &PrincipalContext,
+        now_ns: u64,
+        session_id: u64,
+        correlation_id: u64,
+        idem_key: u64,
+        req: &CanonicalMcpRequest,
+        tool: &ToolPolicyEntry,
+        default_budget_uusd: u64,
+    ) -> Result<EscrowPermit, AegisError>
+        requires budget_safe { default_budget_uusd ≤ 1000000000000 }
+        requires cost_safe { tool.now.max_cost_uusd ≤ 1000000000000 }
+        ensures permit_sound {
+            elim result [
+              | Ok permit ↦
+                  (permit.session_id ≡ session_id)
+                  × (permit.tool_id ≡ tool.now.tool_id)
+                  × (permit.canon_hash ≡ req.now.canon_hash)
+                  × (specs.fides_permits permit.ctx_label permit.sink_label ≡ true)
+              | Err _ ↦ ⊤
+            ]
+        }
+        total_if { 3 < this-call.lock_limit }
+        panics_only_if { ⊥ }
+    {
+        if now_ns >= principal.token_exp_ns {
+            return Err(AegisError::TokenExpired);
+        }
+        if (principal.scope_bitmap & tool.required_scope_mask) != tool.required_scope_mask {
+            return Err(AegisError::InsufficientScope);
+        }
+        let mut guard = self.ledger.lock();
+        let mut found_idx: usize = guard.len;
+        let mut i: usize = 0;
+        'find_sess: while i < guard.len {
+            let rec = guard.slots[i].get();
+            if rec.session_id == session_id {
+                found_idx = i;
+                break;
+            }
+            i += 1;
+        }
+        if found_idx == guard.len {
+            if guard.len >= MAX_SESSIONS {
+                guard.unlock();
+                return Err(AegisError::EscrowCapacityFull);
+            }
+            let init_label = SecurityLabel {
+                conf: ConfLevel::Public,
+                integ: IntegLevel::Trusted,
+            };
+            let new_rec = SessionRecord {
+                session_id,
+                principal_id: principal.principal_id,
+                label: init_label,
+                saw_private_data: false,
+                saw_untrusted_content: false,
+                step_index: 0,
+                spent_uusd: 0,
+                cap_uusd: default_budget_uusd,
+                budget_cap: Seen::of(&default_budget_uusd),
+            };
+            let slot_pos = guard.len;
+            guard.slots[slot_pos].put(new_rec);
+            guard.len += 1;
+            found_idx = slot_pos;
+        }
+        let rec_mut = guard.slots[found_idx].get_mut();
+        if rec_mut.principal_id != principal.principal_id {
+            guard.unlock();
+            return Err(AegisError::TaskPrincipalMismatch);
+        }
+        let next_private = rec_mut.saw_private_data || tool.reads_private_data;
+        let next_untrusted = rec_mut.saw_untrusted_content || tool.ingests_untrusted;
+        if next_private && next_untrusted && tool.can_egress_external {
+            guard.unlock();
+            return Err(AegisError::LethalTrifectaBlocked);
+        }
+        let ctx_before = rec_mut.label;
+        if !self.rule.check_flow(ctx_before, tool.sink_label) {
+            let err = if conf_rank(ctx_before.conf) > conf_rank(tool.sink_label.conf) {
+                AegisError::IfcConfidentialityBreach
+            } else {
+                AegisError::IfcIntegrityBreach
+            };
+            guard.unlock();
+            return Err(err);
+        }
+        let session_cap = rec_mut.cap_uusd;
+        if tool.max_cost_uusd > session_cap
+            || rec_mut.spent_uusd > session_cap - tool.max_cost_uusd
+        {
+            guard.unlock();
+            return Err(AegisError::BudgetExhausted);
+        }
+        let updated_spent = rec_mut.spent_uusd + tool.max_cost_uusd;
+        rec_mut.spent_uusd = updated_spent;
+        let rem = session_cap - updated_spent;
+        rec_mut.saw_private_data = next_private;
+        rec_mut.saw_untrusted_content = next_untrusted;
+        let incoming_label = SecurityLabel {
+            conf: if tool.reads_private_data { ConfLevel::Confidential } else { ConfLevel::Public },
+            integ: if tool.ingests_untrusted { IntegLevel::Untrusted } else { IntegLevel::Trusted },
+        };
+        rec_mut.label = label_join(ctx_before, incoming_label);
+        if rec_mut.step_index < 0xffff_fffe {
+            rec_mut.step_index += 1;
+        }
+        let step_out = rec_mut.step_index;
+        guard.unlock();
+        Ok(EscrowPermit {
+            session_id,
+            correlation_id,
+            tool_id: tool.tool_id,
+            step_index: step_out,
+            idem_key,
+            canon_hash: req.canon_hash,
+            cost_uusd: tool.max_cost_uusd,
+            rem_uusd: rem,
+            ctx_label: ctx_before,
+            sink_label: tool.sink_label,
+        })
+    }
+}

@@ -1,0 +1,2 @@
+#![targets("x86_64-linux")]
+fn f() -> impl Copy for "x86-64-v3" { .. } { 1 }

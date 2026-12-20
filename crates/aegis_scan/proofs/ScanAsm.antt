@@ -1,0 +1,17 @@
+-- aegis_scan/proofs/ScanAsm.antt [constructed — untested]
+from RattleGenerated.Prelude use ThisTarget
+mod ScanAsm {𝓁} ⦃this_target : ThisTarget⦄ where
+
+use Rattle.aegis_scan.crate.assembly as assembly
+from Rattle.aegis_scan.specs use suspect_mask_64
+from RattleAssembly.Body use Argument, Body, Implements, array, passed, shared_slice, unsigned
+from RattleAssembly.Calls use Entry, registers_at, saved
+from RattleAssembly.Proofs.Running use Contents, From, begin, job, run, within
+from RattleAssembly.State use Registers, rax, rdi, size8
+from RattleGenerated.Prelude use List, [], ℕ, ◌∷◌, ◌≡◌
+
+abbrev pub body : Body
+body = assembly.lib-scan_block_suspect_mask-body {𝓁}
+
+abbrev pub arguments : List ℕ → List Argument
+arguments chunk = [ shared_slice (unsigned size8) chunk ]
