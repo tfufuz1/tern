@@ -1,0 +1,428 @@
+[2026-12-20 22:15:53] Starte Rattle-Background-Build
+[2026-12-20 22:15:53] RAM frei: 1.6/9.7 GiB | Swap frei: 17.4/17.5 GiB
+[2026-12-20 22:15:53] Disk frei (/home/freddy/Projekte/rattle/rattle): 77.5 GiB
+[2026-12-20 22:15:53] Voraussetzungen ok (Commit 3237c1496)
+Stage 0
+     Locking 1 package to highest Rust 1.99.0-nightly compatible version
+      Adding mimalloc v0.1.52 (/home/freddy/Projekte/rattle/rattle/bootstrap/image/for-antt)
+   Compiling antt v0.0.0 (/home/freddy/Projekte/rattle/antt/crates/antt)
+[2026-12-20 22:20:53] [HEARTBEAT] RUNNING (5 min) | RAM frei: 1.0/9.7 GiB | Swap frei: 14.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.5 GiB
+[2026-12-20 22:25:53] [HEARTBEAT] RUNNING (10 min) | RAM frei: 0.7/9.7 GiB | Swap frei: 14.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.5 GiB
+    Finished `release` profile [optimized] target(s) in 12m 52s
+compiler/backend/abi/tables/assembly/src/Print.antt: note: this answer rests on 3 native extension(s) enabled (--allow-native-ext, or the project file) (`antt report` has more, under `trust`)
+Stage 1
+[2026-12-20 22:30:53] [HEARTBEAT] RUNNING (15 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 14.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 80.4 GiB
+syntax: 509 batches
+[2026-12-20 22:35:53] [HEARTBEAT] RUNNING (20 min) | RAM frei: 3.3/9.7 GiB | Swap frei: 14.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 79.4 GiB
+[2026-12-20 22:40:53] [HEARTBEAT] RUNNING (25 min) | RAM frei: 2.5/9.7 GiB | Swap frei: 13.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 79.1 GiB
+[2026-12-20 22:45:53] [HEARTBEAT] RUNNING (30 min) | RAM frei: 3.6/9.7 GiB | Swap frei: 13.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 79.0 GiB
+[2026-12-20 22:50:53] [HEARTBEAT] RUNNING (35 min) | RAM frei: 4.0/9.7 GiB | Swap frei: 12.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.7 GiB
+[2026-12-20 22:55:53] [HEARTBEAT] RUNNING (40 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 12.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.7 GiB
+[2026-12-20 23:00:53] [HEARTBEAT] RUNNING (45 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 12.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.6 GiB
+[2026-12-20 23:05:53] [HEARTBEAT] RUNNING (50 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 12.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.5 GiB
+names: core
+[2026-12-20 23:10:53] [HEARTBEAT] RUNNING (55 min) | RAM frei: 3.5/9.7 GiB | Swap frei: 12.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.5 GiB
+[2026-12-20 23:15:53] [HEARTBEAT] RUNNING (60 min) | RAM frei: 3.6/9.7 GiB | Swap frei: 12.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.4 GiB
+[2026-12-20 23:20:53] [HEARTBEAT] RUNNING (65 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 12.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.3 GiB
+names: os
+names: access
+names: global
+names: alloc
+names: heap
+names: std
+[2026-12-20 23:25:53] [HEARTBEAT] RUNNING (70 min) | RAM frei: 3.7/9.7 GiB | Swap frei: 12.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.1 GiB
+[2026-12-20 23:30:53] [HEARTBEAT] RUNNING (75 min) | RAM frei: 2.7/9.7 GiB | Swap frei: 12.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.0 GiB
+names: std_lemmas
+names: goal_lemmas
+names: limits
+names: base
+names: encoding
+names: stack
+names: mir
+names: memo
+names: walk
+names: pool
+[2026-12-20 23:35:53] [HEARTBEAT] RUNNING (80 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 12.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.8 GiB
+names: parallel
+names: types
+names: foreign
+names: layout
+names: object
+names: assembler
+[2026-12-20 23:40:53] [HEARTBEAT] RUNNING (85 min) | RAM frei: 3.2/9.7 GiB | Swap frei: 12.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.7 GiB
+names: adapters
+names: runtime
+names: hosted
+names: table_listings
+names: table_linking
+names: recipes
+names: tables
+names: x64_refinement
+names: x64_backend
+[2026-12-20 23:45:53] [HEARTBEAT] RUNNING (90 min) | RAM frei: 2.9/9.7 GiB | Swap frei: 12.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.6 GiB
+names: wide_run
+names: machine
+names: x64
+names: x64_support
+names: parts
+names: x64_theory
+names: x64_performs
+names: x86_processor
+names: assembler_theory
+names: o3_interface
+[2026-12-20 23:50:53] [HEARTBEAT] RUNNING (95 min) | RAM frei: 2.8/9.7 GiB | Swap frei: 12.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.5 GiB
+names: ids
+names: wide_limits
+names: mid
+names: o3_graph
+names: link
+names: linux
+names: runtime_theory
+names: x64_linking
+names: codegen
+[2026-12-20 23:55:53] [HEARTBEAT] RUNNING (100 min) | RAM frei: 3.3/9.7 GiB | Swap frei: 12.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.5 GiB
+names: mir_library
+names: link_prune
+names: field_order
+names: syntax
+[2026-12-21 00:00:53] [HEARTBEAT] RUNNING (105 min) | RAM frei: 2.9/9.7 GiB | Swap frei: 12.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.4 GiB
+names: expansion
+names: traits
+[2026-12-21 00:05:53] [HEARTBEAT] RUNNING (110 min) | RAM frei: 2.6/9.7 GiB | Swap frei: 12.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.9 GiB
+names: resolve
+[2026-12-21 00:10:53] [HEARTBEAT] RUNNING (115 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 12.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.8 GiB
+[2026-12-21 16:17:29] Starte Rattle-Background-Build
+[2026-12-21 16:17:29] RAM frei: 1.9/9.7 GiB | Swap frei: 16.2/17.5 GiB
+[2026-12-21 16:17:29] Disk frei (/home/freddy/Projekte/rattle/rattle): 76.9 GiB
+[2026-12-21 16:17:29] Voraussetzungen ok (Commit 3237c1496)
+Stage 0
+     Locking 1 package to highest Rust 1.99.0-nightly compatible version
+      Adding mimalloc v0.1.52 (/home/freddy/Projekte/rattle/rattle/bootstrap/image/for-antt)
+    Finished `release` profile [optimized] target(s) in 0.23s
+compiler/backend/abi/tables/assembly/src/Print.antt: note: this answer rests on 3 native extension(s) enabled (--allow-native-ext, or the project file) (`antt report` has more, under `trust`)
+Stage 1
+syntax: 509 batches
+[2026-12-21 16:22:29] [HEARTBEAT] RUNNING (5 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 15.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.5 GiB
+[2026-12-21 16:27:29] [HEARTBEAT] RUNNING (10 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 15.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.5 GiB
+[2026-12-21 16:32:29] [HEARTBEAT] RUNNING (15 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 15.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.4 GiB
+[2026-12-21 16:37:29] [HEARTBEAT] RUNNING (20 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 15.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.3 GiB
+[2026-12-21 16:42:29] [HEARTBEAT] RUNNING (25 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 14.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.3 GiB
+[2026-12-21 16:47:29] [HEARTBEAT] RUNNING (30 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 14.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.2 GiB
+[2026-12-21 16:52:29] [HEARTBEAT] RUNNING (35 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 14.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.1 GiB
+names: core
+[2026-12-21 16:57:29] [HEARTBEAT] RUNNING (40 min) | RAM frei: 2.2/9.7 GiB | Swap frei: 14.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.1 GiB
+[2026-12-21 17:02:29] [HEARTBEAT] RUNNING (45 min) | RAM frei: 1.0/9.7 GiB | Swap frei: 13.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.0 GiB
+names: os
+[2026-12-21 17:07:29] [HEARTBEAT] RUNNING (50 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 13.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.8 GiB
+names: access
+names: global
+names: alloc
+names: heap
+names: std
+[2026-12-21 17:12:29] [HEARTBEAT] RUNNING (55 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 13.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.7 GiB
+names: std_lemmas
+[2026-12-21 17:17:29] [HEARTBEAT] RUNNING (60 min) | RAM frei: 1.3/9.7 GiB | Swap frei: 13.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.5 GiB
+names: goal_lemmas
+names: limits
+names: base
+names: encoding
+names: stack
+names: mir
+names: memo
+names: walk
+names: pool
+names: parallel
+names: types
+[2026-12-21 17:22:29] [HEARTBEAT] RUNNING (65 min) | RAM frei: 2.6/9.7 GiB | Swap frei: 12.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.4 GiB
+names: foreign
+names: layout
+names: object
+names: assembler
+names: adapters
+names: runtime
+[2026-12-21 17:27:29] [HEARTBEAT] RUNNING (70 min) | RAM frei: 3.0/9.7 GiB | Swap frei: 12.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.1 GiB
+names: hosted
+names: table_listings
+names: table_linking
+names: recipes
+names: tables
+names: x64_refinement
+names: x64_backend
+names: wide_run
+[2026-12-21 17:32:29] [HEARTBEAT] RUNNING (75 min) | RAM frei: 3.0/9.7 GiB | Swap frei: 12.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 77.0 GiB
+names: machine
+names: x64
+names: x64_support
+names: parts
+names: x64_theory
+names: x64_performs
+names: x86_processor
+names: assembler_theory
+names: o3_interface
+names: ids
+names: wide_limits
+[2026-12-21 17:37:29] [HEARTBEAT] RUNNING (80 min) | RAM frei: 2.8/9.7 GiB | Swap frei: 12.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.9 GiB
+names: mid
+names: o3_graph
+names: link
+names: linux
+names: runtime_theory
+names: x64_linking
+names: codegen
+names: mir_library
+[2026-12-21 17:42:29] [HEARTBEAT] RUNNING (85 min) | RAM frei: 2.3/9.7 GiB | Swap frei: 12.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.9 GiB
+names: link_prune
+names: field_order
+names: syntax
+names: expansion
+[2026-12-21 17:47:29] [HEARTBEAT] RUNNING (90 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 12.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.8 GiB
+names: traits
+names: resolve
+[2026-12-21 17:52:29] [HEARTBEAT] RUNNING (95 min) | RAM frei: 2.3/9.7 GiB | Swap frei: 12.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.7 GiB
+names: link_versions
+[2026-12-21 17:57:29] [HEARTBEAT] RUNNING (100 min) | RAM frei: 3.0/9.7 GiB | Swap frei: 11.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.6 GiB
+names: file_header
+names: compiler_source
+names: sparse_file
+names: body
+names: known
+[2026-12-21 18:02:29] [HEARTBEAT] RUNNING (105 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 11.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.4 GiB
+names: borrowck
+names: files
+names: held
+names: typeck
+[2026-12-21 18:07:29] [HEARTBEAT] RUNNING (110 min) | RAM frei: 3.2/9.7 GiB | Swap frei: 11.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.3 GiB
+names: elaborate
+[2026-12-21 18:12:29] [HEARTBEAT] RUNNING (115 min) | RAM frei: 2.8/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+names: engine
+[2026-12-21 18:17:29] [HEARTBEAT] RUNNING (120 min) | RAM frei: 2.9/9.7 GiB | Swap frei: 10.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.1 GiB
+names: interpreter
+names: lower
+names: lang_items
+[2026-12-21 18:22:29] [HEARTBEAT] RUNNING (125 min) | RAM frei: 2.5/9.7 GiB | Swap frei: 10.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.0 GiB
+names: driver
+names: cli
+names: bootstrap
+[2026-12-21 18:27:29] [HEARTBEAT] RUNNING (130 min) | RAM frei: 3.0/9.7 GiB | Swap frei: 10.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+MIR: 2679 batches
+[2026-12-21 18:32:29] [HEARTBEAT] RUNNING (135 min) | RAM frei: 4.8/9.7 GiB | Swap frei: 9.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+[2026-12-21 18:37:29] [HEARTBEAT] RUNNING (140 min) | RAM frei: 4.7/9.7 GiB | Swap frei: 9.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+[2026-12-21 18:42:29] [HEARTBEAT] RUNNING (145 min) | RAM frei: 4.5/9.7 GiB | Swap frei: 9.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+[2026-12-21 18:47:29] [HEARTBEAT] RUNNING (150 min) | RAM frei: 4.3/9.7 GiB | Swap frei: 9.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+[2026-12-21 18:52:29] [HEARTBEAT] RUNNING (155 min) | RAM frei: 4.3/9.7 GiB | Swap frei: 9.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+[2026-12-21 18:57:29] [HEARTBEAT] RUNNING (160 min) | RAM frei: 4.4/9.7 GiB | Swap frei: 9.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+[2026-12-21 19:02:29] [HEARTBEAT] RUNNING (165 min) | RAM frei: 4.4/9.7 GiB | Swap frei: 9.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.7 GiB
+[2026-12-21 19:07:29] [HEARTBEAT] RUNNING (170 min) | RAM frei: 4.3/9.7 GiB | Swap frei: 9.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:12:29] [HEARTBEAT] RUNNING (175 min) | RAM frei: 4.2/9.7 GiB | Swap frei: 9.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:17:29] [HEARTBEAT] RUNNING (180 min) | RAM frei: 4.2/9.7 GiB | Swap frei: 9.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:22:29] [HEARTBEAT] RUNNING (185 min) | RAM frei: 3.9/9.7 GiB | Swap frei: 9.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:27:29] [HEARTBEAT] RUNNING (190 min) | RAM frei: 3.9/9.7 GiB | Swap frei: 9.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:32:29] [HEARTBEAT] RUNNING (195 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 9.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:37:29] [HEARTBEAT] RUNNING (200 min) | RAM frei: 3.7/9.7 GiB | Swap frei: 9.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:42:29] [HEARTBEAT] RUNNING (205 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 9.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:47:29] [HEARTBEAT] RUNNING (210 min) | RAM frei: 3.9/9.7 GiB | Swap frei: 9.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:52:29] [HEARTBEAT] RUNNING (215 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 9.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 19:57:29] [HEARTBEAT] RUNNING (220 min) | RAM frei: 3.7/9.7 GiB | Swap frei: 9.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 20:02:29] [HEARTBEAT] RUNNING (225 min) | RAM frei: 4.1/9.7 GiB | Swap frei: 9.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.6 GiB
+[2026-12-21 20:07:29] [HEARTBEAT] RUNNING (230 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 9.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.5 GiB
+[2026-12-21 20:12:29] [HEARTBEAT] RUNNING (235 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 9.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.5 GiB
+[2026-12-21 20:17:29] [HEARTBEAT] RUNNING (240 min) | RAM frei: 3.9/9.7 GiB | Swap frei: 9.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.5 GiB
+[2026-12-21 20:22:29] [HEARTBEAT] RUNNING (245 min) | RAM frei: 3.9/9.7 GiB | Swap frei: 9.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.5 GiB
+[2026-12-21 20:27:29] [HEARTBEAT] RUNNING (250 min) | RAM frei: 2.9/9.7 GiB | Swap frei: 10.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.5 GiB
+[2026-12-21 20:32:29] [HEARTBEAT] RUNNING (255 min) | RAM frei: 3.0/9.7 GiB | Swap frei: 10.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.5 GiB
+[2026-12-21 20:37:29] [HEARTBEAT] RUNNING (260 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 10.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.5 GiB
+[2026-12-21 20:42:29] [HEARTBEAT] RUNNING (265 min) | RAM frei: 2.3/9.7 GiB | Swap frei: 10.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 20:47:29] [HEARTBEAT] RUNNING (270 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 10.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 20:52:29] [HEARTBEAT] RUNNING (275 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 20:57:29] [HEARTBEAT] RUNNING (280 min) | RAM frei: 2.3/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 21:02:29] [HEARTBEAT] RUNNING (285 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 11.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 21:07:29] [HEARTBEAT] RUNNING (290 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 11.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 21:12:29] [HEARTBEAT] RUNNING (295 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 11.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 21:17:29] [HEARTBEAT] RUNNING (300 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 11.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.2 GiB
+[2026-12-21 21:22:29] [HEARTBEAT] RUNNING (305 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 11.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 21:27:29] [HEARTBEAT] RUNNING (310 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 21:32:29] [HEARTBEAT] RUNNING (315 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 21:37:29] [HEARTBEAT] RUNNING (320 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 21:42:29] [HEARTBEAT] RUNNING (325 min) | RAM frei: 2.3/9.7 GiB | Swap frei: 10.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 21:47:29] [HEARTBEAT] RUNNING (330 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 10.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 21:52:29] [HEARTBEAT] RUNNING (335 min) | RAM frei: 2.3/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 21:57:29] [HEARTBEAT] RUNNING (340 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 22:02:29] [HEARTBEAT] RUNNING (345 min) | RAM frei: 2.2/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 22:07:29] [HEARTBEAT] RUNNING (350 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 22:12:29] [HEARTBEAT] RUNNING (355 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 22:17:29] [HEARTBEAT] RUNNING (360 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 22:22:29] [HEARTBEAT] RUNNING (365 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 22:27:29] [HEARTBEAT] RUNNING (370 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.1 GiB
+[2026-12-21 22:32:29] [HEARTBEAT] RUNNING (375 min) | RAM frei: 1.6/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 22:37:29] [HEARTBEAT] RUNNING (380 min) | RAM frei: 1.4/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 22:42:29] [HEARTBEAT] RUNNING (385 min) | RAM frei: 1.4/9.7 GiB | Swap frei: 10.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 22:47:29] [HEARTBEAT] RUNNING (390 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 22:52:29] [HEARTBEAT] RUNNING (395 min) | RAM frei: 1.4/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 22:57:29] [HEARTBEAT] RUNNING (400 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 10.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 23:02:29] [HEARTBEAT] RUNNING (405 min) | RAM frei: 1.2/9.7 GiB | Swap frei: 11.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 23:07:29] [HEARTBEAT] RUNNING (410 min) | RAM frei: 1.6/9.7 GiB | Swap frei: 10.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 75.0 GiB
+[2026-12-21 23:12:29] [HEARTBEAT] RUNNING (415 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 10.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.5 GiB
+[2026-12-21 23:17:29] [HEARTBEAT] RUNNING (420 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 10.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.5 GiB
+[2026-12-21 23:22:29] [HEARTBEAT] RUNNING (425 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 10.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.5 GiB
+[2026-12-21 23:27:29] [HEARTBEAT] RUNNING (430 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 10.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-21 23:32:29] [HEARTBEAT] RUNNING (435 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-21 23:37:29] [HEARTBEAT] RUNNING (440 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-21 23:42:29] [HEARTBEAT] RUNNING (445 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 10.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-21 23:47:29] [HEARTBEAT] RUNNING (450 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 10.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-21 23:52:29] [HEARTBEAT] RUNNING (455 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-21 23:57:29] [HEARTBEAT] RUNNING (460 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:02:29] [HEARTBEAT] RUNNING (465 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:07:29] [HEARTBEAT] RUNNING (470 min) | RAM frei: 1.9/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:12:29] [HEARTBEAT] RUNNING (475 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:17:29] [HEARTBEAT] RUNNING (480 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:22:29] [HEARTBEAT] RUNNING (485 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 10.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:27:29] [HEARTBEAT] RUNNING (490 min) | RAM frei: 1.3/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:32:29] [HEARTBEAT] RUNNING (495 min) | RAM frei: 1.3/9.7 GiB | Swap frei: 10.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:37:29] [HEARTBEAT] RUNNING (500 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 10.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.4 GiB
+[2026-12-22 00:42:29] [HEARTBEAT] RUNNING (505 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 10.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 74.3 GiB
+[2026-12-22 00:47:29] [HEARTBEAT] RUNNING (510 min) | RAM frei: 1.5/9.7 GiB | Swap frei: 10.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 00:52:29] [HEARTBEAT] RUNNING (515 min) | RAM frei: 1.3/9.7 GiB | Swap frei: 10.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 00:57:29] [HEARTBEAT] RUNNING (520 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 9.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:02:29] [HEARTBEAT] RUNNING (525 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 9.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:07:29] [HEARTBEAT] RUNNING (530 min) | RAM frei: 1.5/9.7 GiB | Swap frei: 9.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:12:29] [HEARTBEAT] RUNNING (535 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 9.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:17:29] [HEARTBEAT] RUNNING (540 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 9.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:22:29] [HEARTBEAT] RUNNING (545 min) | RAM frei: 2.1/9.7 GiB | Swap frei: 9.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:27:29] [HEARTBEAT] RUNNING (550 min) | RAM frei: 1.4/9.7 GiB | Swap frei: 9.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:32:29] [HEARTBEAT] RUNNING (555 min) | RAM frei: 1.4/9.7 GiB | Swap frei: 9.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.1 GiB
+[2026-12-22 01:35:16] Signal 15 empfangen — beende Prozessgruppe 409866...
+[2026-12-22 01:35:16] FAILED (Exit -15) nach 9.30 h | RAM frei: 1.5/9.7 GiB | Swap frei: 9.3/17.5 GiB
+[2026-12-22 01:39:50] Starte Rattle-Background-Build
+[2026-12-22 01:39:50] RAM frei: 6.0/9.7 GiB | Swap frei: 17.5/17.5 GiB
+[2026-12-22 01:39:50] Disk frei (/home/freddy/Projekte/rattle/rattle): 76.2 GiB
+[2026-12-22 01:39:50] Voraussetzungen ok (Commit 3237c1496)
+Stage 0
+     Locking 1 package to highest Rust 1.99.0-nightly compatible version
+      Adding mimalloc v0.1.52 (/home/freddy/Projekte/rattle/rattle/bootstrap/image/for-antt)
+    Finished `release` profile [optimized] target(s) in 0.28s
+compiler/backend/abi/tables/assembly/src/Print.antt: note: this answer rests on 3 native extension(s) enabled (--allow-native-ext, or the project file) (`antt report` has more, under `trust`)
+Stage 1
+syntax: 509 batches
+[2026-12-22 01:44:50] [HEARTBEAT] RUNNING (5 min) | RAM frei: 5.7/9.7 GiB | Swap frei: 17.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 79.2 GiB
+[2026-12-22 01:49:50] [HEARTBEAT] RUNNING (10 min) | RAM frei: 4.8/9.7 GiB | Swap frei: 17.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 78.8 GiB
+[2026-12-22 01:54:50] [HEARTBEAT] RUNNING (15 min) | RAM frei: 4.4/9.7 GiB | Swap frei: 17.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 76.7 GiB
+[2026-12-22 01:59:50] [HEARTBEAT] RUNNING (20 min) | RAM frei: 4.8/9.7 GiB | Swap frei: 16.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 69.8 GiB
+[2026-12-22 02:04:50] [HEARTBEAT] RUNNING (25 min) | RAM frei: 5.2/9.7 GiB | Swap frei: 16.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 68.8 GiB
+[2026-12-22 02:09:50] [HEARTBEAT] RUNNING (30 min) | RAM frei: 4.9/9.7 GiB | Swap frei: 16.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 68.8 GiB
+[2026-12-22 02:14:50] [HEARTBEAT] RUNNING (35 min) | RAM frei: 5.4/9.7 GiB | Swap frei: 16.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 66.9 GiB
+[2026-12-22 02:19:50] [HEARTBEAT] RUNNING (40 min) | RAM frei: 4.7/9.7 GiB | Swap frei: 16.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 61.7 GiB
+[2026-12-22 02:24:50] [HEARTBEAT] RUNNING (45 min) | RAM frei: 3.0/9.7 GiB | Swap frei: 15.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 61.0 GiB
+[2026-12-22 02:29:50] [HEARTBEAT] RUNNING (50 min) | RAM frei: 3.7/9.7 GiB | Swap frei: 15.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 59.7 GiB
+[2026-12-22 02:34:50] [HEARTBEAT] RUNNING (55 min) | RAM frei: 4.6/9.7 GiB | Swap frei: 15.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 59.9 GiB
+names: core
+[2026-12-22 02:39:50] [HEARTBEAT] RUNNING (60 min) | RAM frei: 3.5/9.7 GiB | Swap frei: 15.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 59.1 GiB
+[2026-12-22 02:44:50] [HEARTBEAT] RUNNING (65 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 15.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 58.4 GiB
+[2026-12-22 02:49:50] [HEARTBEAT] RUNNING (70 min) | RAM frei: 3.3/9.7 GiB | Swap frei: 14.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 58.2 GiB
+[2026-12-22 02:54:50] [HEARTBEAT] RUNNING (75 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 14.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 54.2 GiB
+[2026-12-22 02:59:50] [HEARTBEAT] RUNNING (80 min) | RAM frei: 1.3/9.7 GiB | Swap frei: 12.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 48.4 GiB
+[2026-12-22 03:04:50] [HEARTBEAT] RUNNING (85 min) | RAM frei: 0.4/9.7 GiB | Swap frei: 12.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 48.4 GiB
+[2026-12-22 03:09:50] [HEARTBEAT] RUNNING (90 min) | RAM frei: 3.5/9.7 GiB | Swap frei: 12.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 48.2 GiB
+[2026-12-22 03:14:50] [HEARTBEAT] RUNNING (95 min) | RAM frei: 2.8/9.7 GiB | Swap frei: 12.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 46.9 GiB
+names: os
+[2026-12-22 03:19:50] [HEARTBEAT] RUNNING (100 min) | RAM frei: 1.2/9.7 GiB | Swap frei: 12.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 44.7 GiB
+names: access
+names: global
+names: alloc
+[2026-12-22 03:24:50] [HEARTBEAT] RUNNING (105 min) | RAM frei: 4.1/9.7 GiB | Swap frei: 12.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 44.1 GiB
+names: heap
+names: std
+[2026-12-22 03:29:50] [HEARTBEAT] RUNNING (110 min) | RAM frei: 3.5/9.7 GiB | Swap frei: 12.6/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 43.8 GiB
+[2026-12-22 03:34:50] [HEARTBEAT] RUNNING (115 min) | RAM frei: 2.9/9.7 GiB | Swap frei: 12.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 42.9 GiB
+[2026-12-22 03:39:50] [HEARTBEAT] RUNNING (120 min) | RAM frei: 1.4/9.7 GiB | Swap frei: 10.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 39.1 GiB
+[2026-12-22 03:44:50] [HEARTBEAT] RUNNING (125 min) | RAM frei: 2.5/9.7 GiB | Swap frei: 11.5/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 35.7 GiB
+[2026-12-22 03:49:51] [HEARTBEAT] RUNNING (130 min) | RAM frei: 3.5/9.7 GiB | Swap frei: 11.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.9 GiB
+names: std_lemmas
+names: goal_lemmas
+names: limits
+names: base
+names: encoding
+names: stack
+names: mir
+[2026-12-22 03:54:51] [HEARTBEAT] RUNNING (135 min) | RAM frei: 2.5/9.7 GiB | Swap frei: 11.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.6 GiB
+names: memo
+names: walk
+names: pool
+names: parallel
+names: types
+[2026-12-22 03:59:51] [HEARTBEAT] RUNNING (140 min) | RAM frei: 1.7/9.7 GiB | Swap frei: 11.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.5 GiB
+names: foreign
+names: layout
+names: object
+names: assembler
+names: adapters
+names: runtime
+[2026-12-22 04:04:51] [HEARTBEAT] RUNNING (145 min) | RAM frei: 2.6/9.7 GiB | Swap frei: 12.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.7 GiB
+names: hosted
+names: table_listings
+names: table_linking
+names: recipes
+names: tables
+names: x64_refinement
+names: x64_backend
+[2026-12-22 04:09:51] [HEARTBEAT] RUNNING (150 min) | RAM frei: 2.6/9.7 GiB | Swap frei: 12.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.6 GiB
+names: wide_run
+names: machine
+names: x64
+names: x64_support
+names: parts
+names: x64_theory
+names: x64_performs
+names: x86_processor
+[2026-12-22 04:14:51] [HEARTBEAT] RUNNING (155 min) | RAM frei: 2.4/9.7 GiB | Swap frei: 12.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.5 GiB
+names: assembler_theory
+names: o3_interface
+names: ids
+names: wide_limits
+names: mid
+names: o3_graph
+[2026-12-22 04:19:51] [HEARTBEAT] RUNNING (160 min) | RAM frei: 3.4/9.7 GiB | Swap frei: 11.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.5 GiB
+names: link
+names: linux
+names: runtime_theory
+names: x64_linking
+names: codegen
+names: mir_library
+[2026-12-22 04:24:51] [HEARTBEAT] RUNNING (165 min) | RAM frei: 3.2/9.7 GiB | Swap frei: 11.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.4 GiB
+names: link_prune
+names: field_order
+names: syntax
+names: expansion
+[2026-12-22 04:29:51] [HEARTBEAT] RUNNING (170 min) | RAM frei: 3.0/9.7 GiB | Swap frei: 11.2/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.4 GiB
+names: traits
+names: resolve
+[2026-12-22 04:34:51] [HEARTBEAT] RUNNING (175 min) | RAM frei: 2.0/9.7 GiB | Swap frei: 11.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.3 GiB
+[2026-12-22 04:39:51] [HEARTBEAT] RUNNING (180 min) | RAM frei: 3.8/9.7 GiB | Swap frei: 9.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.2 GiB
+names: link_versions
+names: file_header
+names: compiler_source
+names: sparse_file
+[2026-12-22 04:44:51] [HEARTBEAT] RUNNING (185 min) | RAM frei: 2.3/9.7 GiB | Swap frei: 10.3/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.1 GiB
+names: body
+names: known
+names: borrowck
+names: files
+[2026-12-22 04:49:51] [HEARTBEAT] RUNNING (190 min) | RAM frei: 1.8/9.7 GiB | Swap frei: 10.7/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.0 GiB
+names: held
+names: typeck
+names: elaborate
+[2026-12-22 04:54:51] [HEARTBEAT] RUNNING (195 min) | RAM frei: 1.5/9.7 GiB | Swap frei: 9.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 34.0 GiB
+[2026-12-22 04:59:51] [HEARTBEAT] RUNNING (200 min) | RAM frei: 1.5/9.7 GiB | Swap frei: 8.8/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 33.9 GiB
+names: engine
+names: interpreter
+names: lower
+[2026-12-22 05:04:51] [HEARTBEAT] RUNNING (205 min) | RAM frei: 0.6/9.7 GiB | Swap frei: 9.4/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 33.8 GiB
+names: lang_items
+names: driver
+[2026-12-22 05:09:51] [HEARTBEAT] RUNNING (210 min) | RAM frei: 1.2/9.7 GiB | Swap frei: 9.0/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 33.7 GiB
+names: cli
+names: bootstrap
+[2026-12-22 05:14:52] [HEARTBEAT] RUNNING (215 min) | RAM frei: 0.4/9.7 GiB | Swap frei: 4.9/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 33.5 GiB
+MIR: 2679 batches
+[2026-12-22 05:19:52] [HEARTBEAT] RUNNING (220 min) | RAM frei: 3.1/9.7 GiB | Swap frei: 9.1/17.5 GiB | Disk frei (/home/freddy/Projekte/rattle/rattle): 27.0 GiB
+[2026-12-22 05:21:25] Signal 15 empfangen — beende Prozessgruppe 3900...
+[2026-12-22 05:21:25] FAILED (Exit -15) nach 3.69 h | RAM frei: 3.3/9.7 GiB | Swap frei: 9.0/17.5 GiB

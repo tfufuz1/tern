@@ -1,0 +1,2 @@
+# Übernimmt lokale Optionen aus dem Rattle-Checkout (wie in rattle/tests/outside/.bazelrc).
+try-import %workspace%/../rattle/rattle/user.bazelrc

@@ -19,7 +19,6 @@ pub const MAX_SESSIONS: usize = 64;
 pub trait PolicyRule {
     ghost permits: { Self → SecurityLabel → SecurityLabel → Bool };
 
-    #[total]
     fn check_flow(&self, ctx: SecurityLabel, sink: SecurityLabel) -> bool
         ensures { result ≡ permits self.now ctx sink };
 }
@@ -101,7 +100,6 @@ pub struct PolicyEngine {
 }
 
 impl PolicyEngine {
-    #[total]
     pub fn new() -> PolicyEngine
         total_if { 3 < this-call.lock_limit }
         panics_only_if { ⊥ }

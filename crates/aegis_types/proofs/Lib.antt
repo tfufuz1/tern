@@ -1,8 +1,300 @@
--- aegis_types/proofs/Lib.antt [constructed — untested]
-from RattleGenerated.Prelude use ThisTarget
+-- aegis_types/proofs/Lib.antt
+from RattleGenerated.Prelude use List, None, Some, ThisTarget, [], ℕ, ◌∷◌
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+from Prim.Native.Nat use bit_and, suc, zero, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.aegis_types.crate.needs use
+  serialize_audit_record-returns-goal, serialize_audit_record-ser_prev-preserved-goal,
+  serialize_audit_record-ser_verdict-preserved-goal
+from Rattle.aegis_types.specs use
+  audit_words, copy_slice_n, encode_audit_128_from, ser_mid_bytes, ser_u32_pair_n,
+  ser_u64_bytes_n, ser_u64_words_n, zeros_128
+from Rattle.aegis_types.types use AuditRecord
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_powers
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+  at_set_other, at_set_same, same_elements, same_or_not
 from native.Bits use bit_laws, digit_laws
+from native.List use get_elem?, get_elem?-eq-none, get_or, length, length-set, set
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 pub ruleset default_tactic = (auto, with_elements, with_powers, bit_laws, digit_laws)
+
+get_or_of_some : {A : Type 0} → (xs : List A) → (i : ℕ) → (v : A) → (d : A)
+    → get_elem? xs i ≡ Some v → get_or xs i d ≡ v
+get_or_of_some [] zero _ _ p = grind_qf only (p)
+get_or_of_some [] (suc _) _ _ p = grind_qf only (p)
+get_or_of_some (_ ∷ _) zero _ _ p = grind_qf only (p)
+get_or_of_some (_ ∷ xs) (suc i) v d p = get_or_of_some xs i v d p
+
+pub serialize_audit_record-ser_prev-preserved {𝓁} :
+    serialize_audit_record-ser_prev-preserved-goal {𝓁}
+serialize_audit_record-ser_prev-preserved known =
+    let h_eq : get_or known.args.rec.now.prev_hash known.ser_prev.h 0
+               ≡ known.element-rec-prev_hash.value =
+        get_or_of_some known.args.rec.now.prev_hash known.ser_prev.h
+          known.element-rec-prev_hash.value 0 known.element-rec-prev_hash.is in
+    grind_qf only (known, h_eq)
+
+pub serialize_audit_record-ser_verdict-preserved {𝓁} :
+    serialize_audit_record-ser_verdict-preserved-goal {𝓁}
+serialize_audit_record-ser_verdict-preserved known =
+    let v_eq : get_or known.args.rec.now.verdict_digest_prefix known.ser_verdict.v 0
+               ≡ known.element-rec-verdict_digest_prefix.value =
+        get_or_of_some known.args.rec.now.verdict_digest_prefix known.ser_verdict.v
+          known.element-rec-verdict_digest_prefix.value 0
+          known.element-rec-verdict_digest_prefix.is in
+    grind_qf only (known, v_eq)
+
+-- ---- Length preservation ----
+
+len_ser_u64_bytes_n : (out : List ℕ) (val w b : ℕ)
+    → length (ser_u64_bytes_n out val w b) ≡ length out
+len_ser_u64_bytes_n _ _ _ zero = refl
+len_ser_u64_bytes_n out val w (suc b) =
+    length-set (ser_u64_bytes_n out val w b) (w * 8 + b) (bit_and (val / 2 ^ (b * 8)) 255)
+    ∙ len_ser_u64_bytes_n out val w b
+
+len_ser_u64_words_n : (out words : List ℕ) (w : ℕ)
+    → length (ser_u64_words_n out words w) ≡ length out
+len_ser_u64_words_n _ _ zero = refl
+len_ser_u64_words_n out words (suc w) =
+    len_ser_u64_bytes_n (ser_u64_words_n out words w) (get_or words w 0) w 8
+    ∙ len_ser_u64_words_n out words w
+
+len_ser_u32_pair_n : (out : List ℕ) (t s b4 : ℕ)
+    → length (ser_u32_pair_n out t s b4) ≡ length out
+len_ser_u32_pair_n _ _ _ zero = refl
+len_ser_u32_pair_n out t s (suc b4) =
+    let prev = ser_u32_pair_n out t s b4 in
+    let sh = b4 * 8 in
+    length-set (set prev (56 + b4) (bit_and (t / 2 ^ sh) 255)) (60 + b4) (bit_and (s / 2 ^ sh) 255)
+    ∙ length-set prev (56 + b4) (bit_and (t / 2 ^ sh) 255)
+    ∙ len_ser_u32_pair_n out t s b4
+
+len_ser_mid_bytes : (out : List ℕ) (rec : AuditRecord)
+    → length (ser_mid_bytes out rec) ≡ length out
+len_ser_mid_bytes out rec = grind only (length-set)
+
+len_copy_slice_n : (out src : List ℕ) (off n : ℕ)
+    → length (copy_slice_n out src off n) ≡ length out
+len_copy_slice_n _ _ _ zero = refl
+len_copy_slice_n out src off (suc n) =
+    length-set (copy_slice_n out src off n) (off + n) (get_or src n 0)
+    ∙ len_copy_slice_n out src off n
+
+-- ---- Overwritten-range congruence (all 128 bytes erased) ----
+
+-- If `xs` and `ys` agree at `i`, writing the same value at `k` preserves agreement at `i`.
+set_same_val_cong : (xs ys : List ℕ) (k v i : ℕ)
+    → length xs ≡ 128 → length ys ≡ 128 → k < 128
+    → get_elem? xs i ≡ get_elem? ys i
+    → get_elem? (set xs k v) i ≡ get_elem? (set ys k v) i
+set_same_val_cong xs ys k v i lx ly hk eq =
+    elim (same_or_not i k) [
+    | inl same ↦
+        subst (λ j. get_elem? (set xs k v) j ≡ get_elem? (set ys k v) j) (sym same)
+          (at_set_same xs k v (omega only (lx, hk)) ∙ sym (at_set_same ys k v (omega only (ly, hk))))
+    | inr diff ↦
+        at_set_other xs k i v diff ∙ eq ∙ sym (at_set_other ys k i v diff)
+    ]
+
+-- `copy_slice_n` makes `i ∈ [off, off+n)` equal on both sides, and preserves other indices.
+at_copy_slice_cong : (xs ys src : List ℕ) (off n i : ℕ)
+    → length xs ≡ 128 → length ys ≡ 128 → off + n ≤ 128
+    → (((off ≤ i) × (i < off + n)) ⊎ (get_elem? xs i ≡ get_elem? ys i))
+    → get_elem? (copy_slice_n xs src off n) i ≡ get_elem? (copy_slice_n ys src off n) i
+at_copy_slice_cong _ _ _ _ zero _ _ _ _ (inl range) = let b : ⊥ = omega only range in elim b [ ]
+at_copy_slice_cong _ _ _ _ zero _ _ _ _ (inr eq) = eq
+at_copy_slice_cong xs ys src off (suc n) i lx ly bound h =
+    let px = copy_slice_n xs src off n in
+    let py = copy_slice_n ys src off n in
+    let lpx : length px ≡ 128 = len_copy_slice_n xs src off n ∙ lx in
+    let lpy : length py ≡ 128 = len_copy_slice_n ys src off n ∙ ly in
+    elim (same_or_not i (off + n)) [
+    | inl same ↦
+        subst (λ j. get_elem? (set px (off + n) (get_or src n 0)) j
+                  ≡ get_elem? (set py (off + n) (get_or src n 0)) j) (sym same)
+          (at_set_same px (off + n) (get_or src n 0) (omega only (lpx, bound))
+           ∙ sym (at_set_same py (off + n) (get_or src n 0) (omega only (lpy, bound))))
+    | inr diff ↦
+        at_set_other px (off + n) i (get_or src n 0) diff
+        ∙ at_copy_slice_cong xs ys src off n i lx ly (omega only bound) (elim h [
+            | inl r ↦ inl (omega only (r, diff))
+            | inr e ↦ inr e
+          ])
+        ∙ sym (at_set_other py (off + n) i (get_or src n 0) diff)
+    ]
+
+at_ser_mid_cong : (xs ys : List ℕ) (rec : AuditRecord) (i : ℕ)
+    → length xs ≡ 128 → length ys ≡ 128
+    → (((64 ≤ i) × (i < 72)) ⊎ (get_elem? xs i ≡ get_elem? ys i))
+    → get_elem? (ser_mid_bytes xs rec) i ≡ get_elem? (ser_mid_bytes ys rec) i
+at_ser_mid_cong xs ys rec i lx ly h =
+    grind only (at_set_same, at_set_other, length-set, lx, ly, h, same_or_not)
+
+at_ser_u32_pair_cong : (xs ys : List ℕ) (t s b4 i : ℕ)
+    → length xs ≡ 128 → length ys ≡ 128 → b4 ≤ 4
+    → (((56 ≤ i) × (i < 56 + b4)) ⊎ (((60 ≤ i) × (i < 60 + b4)) ⊎ (get_elem? xs i ≡ get_elem? ys i)))
+    → get_elem? (ser_u32_pair_n xs t s b4) i ≡ get_elem? (ser_u32_pair_n ys t s b4) i
+at_ser_u32_pair_cong _ _ _ _ zero _ _ _ _ (inl r) = let b : ⊥ = omega only r in elim b [ ]
+at_ser_u32_pair_cong _ _ _ _ zero _ _ _ _ (inr (inl r)) = let b : ⊥ = omega only r in elim b [ ]
+at_ser_u32_pair_cong _ _ _ _ zero _ _ _ _ (inr (inr e)) = e
+at_ser_u32_pair_cong xs ys t s (suc b4) i lx ly bound h =
+    let px = ser_u32_pair_n xs t s b4 in
+    let py = ser_u32_pair_n ys t s b4 in
+    let lpx : length px ≡ 128 = len_ser_u32_pair_n xs t s b4 ∙ lx in
+    let lpy : length py ≡ 128 = len_ser_u32_pair_n ys t s b4 ∙ ly in
+    let sh = b4 * 8 in
+    let v1 = bit_and (t / 2 ^ sh) 255 in
+    let v2 = bit_and (s / 2 ^ sh) 255 in
+    elim (same_or_not i (60 + b4)) [
+    | inl e ↦
+        subst (λ j. get_elem? (set (set px (56 + b4) v1) (60 + b4) v2) j
+                  ≡ get_elem? (set (set py (56 + b4) v1) (60 + b4) v2) j) (sym e)
+          (at_set_same (set px (56 + b4) v1) (60 + b4) v2 (omega only (length-set px (56 + b4) v1, lpx, bound))
+           ∙ sym (at_set_same (set py (56 + b4) v1) (60 + b4) v2 (omega only (length-set py (56 + b4) v1, lpy, bound))))
+    | inr d2 ↦
+        at_set_other (set px (56 + b4) v1) (60 + b4) i v2 d2
+        ∙ (elim (same_or_not i (56 + b4)) [
+          | inl e1 ↦
+              subst (λ j. get_elem? (set px (56 + b4) v1) j ≡ get_elem? (set py (56 + b4) v1) j) (sym e1)
+                (at_set_same px (56 + b4) v1 (omega only (lpx, bound))
+                 ∙ sym (at_set_same py (56 + b4) v1 (omega only (lpy, bound))))
+          | inr d1 ↦
+              at_set_other px (56 + b4) i v1 d1
+              ∙ at_ser_u32_pair_cong xs ys t s b4 i lx ly (omega only bound) (elim h [
+                  | inl r ↦ inl (omega only (r, d1))
+                  | inr (inl r) ↦ inr (inl (omega only (r, d2)))
+                  | inr (inr e) ↦ inr (inr e)
+                ])
+              ∙ sym (at_set_other py (56 + b4) i v1 d1)
+          ])
+        ∙ sym (at_set_other (set py (56 + b4) v1) (60 + b4) i v2 d2)
+    ]
+
+at_ser_u64_bytes_cong : (xs ys : List ℕ) (val w b i : ℕ)
+    → length xs ≡ 128 → length ys ≡ 128 → w * 8 + b ≤ 128
+    → (((w * 8 ≤ i) × (i < w * 8 + b)) ⊎ (get_elem? xs i ≡ get_elem? ys i))
+    → get_elem? (ser_u64_bytes_n xs val w b) i ≡ get_elem? (ser_u64_bytes_n ys val w b) i
+at_ser_u64_bytes_cong _ _ _ _ zero _ _ _ _ (inl r) = let b : ⊥ = omega only r in elim b [ ]
+at_ser_u64_bytes_cong _ _ _ _ zero _ _ _ _ (inr e) = e
+at_ser_u64_bytes_cong xs ys val w (suc b) i lx ly bound h =
+    let px = ser_u64_bytes_n xs val w b in
+    let py = ser_u64_bytes_n ys val w b in
+    let lpx : length px ≡ 128 = len_ser_u64_bytes_n xs val w b ∙ lx in
+    let lpy : length py ≡ 128 = len_ser_u64_bytes_n ys val w b ∙ ly in
+    let v = bit_and (val / 2 ^ (b * 8)) 255 in
+    elim (same_or_not i (w * 8 + b)) [
+    | inl e ↦
+        subst (λ j. get_elem? (set px (w * 8 + b) v) j ≡ get_elem? (set py (w * 8 + b) v) j) (sym e)
+          (at_set_same px (w * 8 + b) v (omega only (lpx, bound))
+           ∙ sym (at_set_same py (w * 8 + b) v (omega only (lpy, bound))))
+    | inr d ↦
+        at_set_other px (w * 8 + b) i v d
+        ∙ at_ser_u64_bytes_cong xs ys val w b i lx ly (omega only bound) (elim h [
+            | inl r ↦ inl (omega only (r, d))
+            | inr e ↦ inr e
+          ])
+        ∙ sym (at_set_other py (w * 8 + b) i v d)
+    ]
+
+same_or_not_lt : (a b : ℕ) → (a < b) ⊎ (b ≤ a)
+same_or_not_lt zero zero = inr omega
+same_or_not_lt zero (suc _) = inl omega
+same_or_not_lt (suc _) zero = inr omega
+same_or_not_lt (suc a) (suc b) =
+    elim (same_or_not_lt a b) [
+    | inl lt ↦ inl (omega only lt)
+    | inr ge ↦ inr (omega only ge)
+    ]
+
+at_ser_u64_words_cong : (xs ys words : List ℕ) (w i : ℕ)
+    → length xs ≡ 128 → length ys ≡ 128 → w ≤ 7
+    → ((i < w * 8) ⊎ (get_elem? xs i ≡ get_elem? ys i))
+    → get_elem? (ser_u64_words_n xs words w) i ≡ get_elem? (ser_u64_words_n ys words w) i
+at_ser_u64_words_cong _ _ _ zero _ _ _ _ (inl r) = let b : ⊥ = omega only r in elim b [ ]
+at_ser_u64_words_cong _ _ _ zero _ _ _ _ (inr e) = e
+at_ser_u64_words_cong xs ys words (suc w) i lx ly bound h =
+    let px = ser_u64_words_n xs words w in
+    let py = ser_u64_words_n ys words w in
+    let lpx : length px ≡ 128 = len_ser_u64_words_n xs words w ∙ lx in
+    let lpy : length py ≡ 128 = len_ser_u64_words_n ys words w ∙ ly in
+    let val = get_or words w 0 in
+    elim (same_or_not_lt i (w * 8)) [
+    | inl lt ↦
+        at_ser_u64_bytes_cong px py val w 8 i lpx lpy (omega only bound)
+          (inr (at_ser_u64_words_cong xs ys words w i lx ly (omega only bound) (inl lt)))
+    | inr ge ↦
+        at_ser_u64_bytes_cong px py val w 8 i lpx lpy (omega only bound) (elim h [
+          | inl r ↦ inl (omega only (ge, r))
+          | inr e ↦ inr (at_ser_u64_words_cong xs ys words w i lx ly (omega only bound) (inr e))
+        ])
+    ]
+
+encode_audit_128_indep : (xs ys : List ℕ) (rec : AuditRecord)
+    → length xs ≡ 128 → length ys ≡ 128
+    → encode_audit_128_from xs rec ≡ encode_audit_128_from ys rec
+encode_audit_128_indep xs ys rec lx ly =
+    same_elements (encode_audit_128_from xs rec) (encode_audit_128_from ys rec) λ i.
+    let s1x = ser_u64_words_n xs (audit_words rec) 7 in
+    let s1y = ser_u64_words_n ys (audit_words rec) 7 in
+    let l1x : length s1x ≡ 128 = len_ser_u64_words_n xs (audit_words rec) 7 ∙ lx in
+    let l1y : length s1y ≡ 128 = len_ser_u64_words_n ys (audit_words rec) 7 ∙ ly in
+    let s2x = ser_u32_pair_n s1x rec.tool_id rec.step_index 4 in
+    let s2y = ser_u32_pair_n s1y rec.tool_id rec.step_index 4 in
+    let l2x : length s2x ≡ 128 = len_ser_u32_pair_n s1x rec.tool_id rec.step_index 4 ∙ l1x in
+    let l2y : length s2y ≡ 128 = len_ser_u32_pair_n s1y rec.tool_id rec.step_index 4 ∙ l1y in
+    let s3x = ser_mid_bytes s2x rec in
+    let s3y = ser_mid_bytes s2y rec in
+    let l3x : length s3x ≡ 128 = len_ser_mid_bytes s2x rec ∙ l2x in
+    let l3y : length s3y ≡ 128 = len_ser_mid_bytes s2y rec ∙ l2y in
+    let s4x = copy_slice_n s3x rec.prev_hash 72 32 in
+    let s4y = copy_slice_n s3y rec.prev_hash 72 32 in
+    let l4x : length s4x ≡ 128 = len_copy_slice_n s3x rec.prev_hash 72 32 ∙ l3x in
+    let l4y : length s4y ≡ 128 = len_copy_slice_n s3y rec.prev_hash 72 32 ∙ l3y in
+    elim (same_or_not_lt i 128) [
+    | inr ge ↦
+        get_elem?-eq-none (encode_audit_128_from xs rec)
+          (omega only (ge, len_copy_slice_n s4x rec.verdict_digest_prefix 104 24, l4x))
+        ∙ sym (get_elem?-eq-none (encode_audit_128_from ys rec)
+          (omega only (ge, len_copy_slice_n s4y rec.verdict_digest_prefix 104 24, l4y)))
+    | inl lt128 ↦
+        elim (same_or_not_lt i 104) [
+        | inr ge104 ↦ at_copy_slice_cong s4x s4y rec.verdict_digest_prefix 104 24 i l4x l4y omega (inl (ge104, lt128))
+        | inl lt104 ↦
+            at_copy_slice_cong s4x s4y rec.verdict_digest_prefix 104 24 i l4x l4y omega (inr (
+              elim (same_or_not_lt i 72) [
+              | inr ge72 ↦ at_copy_slice_cong s3x s3y rec.prev_hash 72 32 i l3x l3y omega (inl (ge72, lt104))
+              | inl lt72 ↦
+                  at_copy_slice_cong s3x s3y rec.prev_hash 72 32 i l3x l3y omega (inr (
+                    elim (same_or_not_lt i 64) [
+                    | inr ge64 ↦ at_ser_mid_cong s2x s2y rec i l2x l2y (inl (ge64, lt72))
+                    | inl lt64 ↦
+                        at_ser_mid_cong s2x s2y rec i l2x l2y (inr (
+                          elim (same_or_not_lt i 56) [
+                          | inr ge56 ↦
+                              elim (same_or_not_lt i 60) [
+                              | inl lt60 ↦ at_ser_u32_pair_cong s1x s1y rec.tool_id rec.step_index 4 i l1x l1y omega (inl (ge56, lt60))
+                              | inr ge60 ↦ at_ser_u32_pair_cong s1x s1y rec.tool_id rec.step_index 4 i l1x l1y omega (inr (inl (ge60, lt64)))
+                              ]
+                          | inl lt56 ↦
+                              at_ser_u32_pair_cong s1x s1y rec.tool_id rec.step_index 4 i l1x l1y omega (inr (inr (
+                                at_ser_u64_words_cong xs ys (audit_words rec) 7 i lx ly omega (inl lt56)
+                              )))
+                          ]
+                        ))
+                    ]
+                  ))
+              ]
+            ))
+        ]
+    ]
+
+pub serialize_audit_record-returns {𝓁} : serialize_audit_record-returns-goal {𝓁}
+serialize_audit_record-returns known =
+    let eq_from : known.args.out.new ≡ encode_audit_128_from known.args.out.old known.args.rec.now =
+        grind_qf only (known) in
+    eq_from ∙ encode_audit_128_indep known.args.out.old zeros_128 known.args.rec.now
+      known.ranges.out-length refl

@@ -6,7 +6,7 @@ use Rattle.core.specs.Lemmas.Traits.PartialCmp as partial_laws
 from Rattle.aegis_types.specs use label_rank
 from Rattle.aegis_types.types use SecurityLabel
 from std.Option use some
-from std.Path use refl, ◌≡◌
+from std.Path use refl, subst, sym, ◌≡◌
 
 pub impl-Ord-for-SecurityLabel-total : cmp.IsTotalOrder impls.impl-Ord-for-SecurityLabel-cmp
 impl-Ord-for-SecurityLabel-total =
@@ -22,19 +22,29 @@ pub impl-Ord-for-SecurityLabel-matches_eq :
     ≡ cmp.is_eq (impls.impl-Ord-for-SecurityLabel-cmp x y)
 impl-Ord-for-SecurityLabel-matches_eq _ _ = grind_qf
 
+eq-from-ord :
+    (λ (x y : SecurityLabel). cmp.is_eq (impls.impl-Ord-for-SecurityLabel-cmp x y))
+    ≡ impls.impl-PartialEq-for-SecurityLabel-eq
+eq-from-ord = sym (λ i x y. impl-Ord-for-SecurityLabel-matches_eq x y i)
+
 pub impl-PartialEq-for-SecurityLabel-laws :
     cmp.IsPartialEquivalence impls.impl-PartialEq-for-SecurityLabel-eq
 impl-PartialEq-for-SecurityLabel-laws =
-    partial_laws.of_ties impl-Ord-for-SecurityLabel-total
+    subst cmp.IsPartialEquivalence eq-from-ord
+      (partial_laws.of_ties impl-Ord-for-SecurityLabel-total)
 
 pub impl-Eq-for-SecurityLabel-laws :
     cmp.IsEquivalence impls.impl-PartialEq-for-SecurityLabel-eq
 impl-Eq-for-SecurityLabel-laws =
-    laws.ties impl-Ord-for-SecurityLabel-total
+    subst cmp.IsEquivalence eq-from-ord
+      (laws.ties impl-Ord-for-SecurityLabel-total)
 
 pub impl-PartialOrd-for-SecurityLabel-laws :
     cmp.IsPartialOrder
       impls.impl-PartialEq-for-SecurityLabel-eq
       impls.impl-PartialOrd-for-SecurityLabel-partial_cmp
 impl-PartialOrd-for-SecurityLabel-laws =
-    partial_laws.of_total impl-Ord-for-SecurityLabel-total
+    subst
+      (λ eq. cmp.IsPartialOrder eq impls.impl-PartialOrd-for-SecurityLabel-partial_cmp)
+      eq-from-ord
+      (partial_laws.of_total impl-Ord-for-SecurityLabel-total)

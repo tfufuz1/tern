@@ -1,0 +1,5 @@
+third_party/rattle_checkout/
+bazel-tern/
+bazel-out/
+bazel-bin/
+third_party/rattle-sha256

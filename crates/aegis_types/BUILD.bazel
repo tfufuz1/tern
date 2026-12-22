@@ -3,6 +3,9 @@ load("@rattle//bazel:rules.bzl", "rattle_library")
 
 rattle_library(
     name = "aegis_types",
-    deps = ["@rattle//library/std"],
+    deps = [
+        "@rattle//library/std",
+        "//third_party/rattle-sha256:sha256",
+    ],
     visibility = ["//visibility:public"],
 )

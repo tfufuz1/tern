@@ -9,6 +9,6 @@ from native.List use get_elem?
 abbrev pub fides_permits : SecurityLabel → SecurityLabel → Bool
 fides_permits ctx sink = flows_to_bool ctx sink
 
-abbrev pub AreFullIn {A : Type 0} : List (Option A) → ℕ → ℕ → Type 0
-AreFullIn slots lo hi =
+abbrev pub AreFullIn : {A : Type 0} → List (Option A) → ℕ → ℕ → Type 0
+AreFullIn {A = A} slots lo hi =
     (i : ℕ) → lo ≤ i → i < hi → (v : A) × (get_elem? slots i ≡ Some (Some v))

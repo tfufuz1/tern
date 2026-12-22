@@ -1,10 +1,13 @@
 -- aegis_types/specs/Lib.antt [constructed — untested]
 pub mod Allows
 
+from Prim.Native.Nat use bit_and, suc, zero
 from Rattle.aegis_types.types use AuditRecord, ConfLevel, IntegLevel, SecurityLabel
+from Rattle.sha256.specs use compress, sha256
 from RattleGenerated.Prelude use
-  Bool, List, [], leb, max, min, ℕ, ◌&&◌, ◌*◌, ◌+◌, ◌^◌, ◌∷◌, ◌≡◌
-from native.List use get_or
+  Bool, List, [], leb, max, min, ℕ, ◌&&◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌, ◌∷◌, ◌≡◌
+from native.List use get_or, set
+from std.List use ◌++◌
 
 abbrev pub conf_to_nat : ConfLevel → ℕ
 conf_to_nat ConfLevel.Public = 0
@@ -41,14 +44,72 @@ le_u64_prefix d =
     + get_or d 6 0 * 2 ^ 48
     + get_or d 7 0 * 2 ^ 56
 
--- Modulare Spezifikations-Stubs (unfoldable; in der Vollausarbeitung an
--- RattleDenotation.Sha256 und vollstaendigen 128B-Kodierungs-Twin gekoppelt)
-unfoldable pub sha256_block_spec : List ℕ → List ℕ → List ℕ
-sha256_block_spec st _ = st
+-- Gekoppelt an das verifizierte FIPS-180-4-Crate //third_party/rattle-sha256:sha256
+-- (das selbst RattleDenotation.Sha256 teilt).
+abbrev pub sha256_block_spec : List ℕ → List ℕ → List ℕ
+sha256_block_spec st blk = compress st blk
 
-unfoldable pub sha256_bytes : List ℕ → List ℕ
-sha256_bytes _ = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
+abbrev pub sha256_bytes : List ℕ → List ℕ
+sha256_bytes msg = sha256 msg
 
-unfoldable pub encode_audit_128 : AuditRecord → List ℕ
-encode_audit_128 _ = []
+-- Echte 128-Byte-Kodierung (EXT-04, 2x64B Cache-Lines, 0 Padding, Little-Endian)
+abbrev pub audit_words : AuditRecord → List ℕ
+audit_words rec =
+    [ rec.seq_no, rec.ts_ns, rec.session_id, rec.idem_key,
+      rec.canon_hash, rec.cost_uusd, rec.rem_uusd ]
+
+abbrev pub ser_u64_bytes_n : List ℕ → ℕ → ℕ → ℕ → List ℕ
+ser_u64_bytes_n out _ _ zero = out
+ser_u64_bytes_n out val w (suc b) =
+    set (ser_u64_bytes_n out val w b) (w * 8 + b) (bit_and (val / 2 ^ (b * 8)) 255)
+
+abbrev pub ser_u64_words_n : List ℕ → List ℕ → ℕ → List ℕ
+ser_u64_words_n out _ zero = out
+ser_u64_words_n out words (suc w) =
+    ser_u64_bytes_n (ser_u64_words_n out words w) (get_or words w 0) w 8
+
+abbrev pub ser_u32_pair_n : List ℕ → ℕ → ℕ → ℕ → List ℕ
+ser_u32_pair_n out _ _ zero = out
+ser_u32_pair_n out t s (suc b4) =
+    let prev = ser_u32_pair_n out t s b4 in
+    let sh = b4 * 8 in
+    set (set prev (56 + b4) (bit_and (t / 2 ^ sh) 255)) (60 + b4) (bit_and (s / 2 ^ sh) 255)
+
+abbrev pub ser_mid_bytes : List ℕ → AuditRecord → List ℕ
+ser_mid_bytes out rec =
+    set (set (set (set (set (set (set (set out
+      64 (bit_and rec.decision_code 255))
+      65 (bit_and (rec.decision_code / 2 ^ 8) 255))
+      66 rec.ctx_conf)
+      67 rec.ctx_integ)
+      68 rec.sink_conf)
+      69 rec.sink_integ)
+      70 rec.retention_class)
+      71 rec.record_kind
+
+abbrev pub copy_slice_n : List ℕ → List ℕ → ℕ → ℕ → List ℕ
+copy_slice_n out _ _ zero = out
+copy_slice_n out src off (suc k) =
+    set (copy_slice_n out src off k) (off + k) (get_or src k 0)
+
+abbrev pub zeros_128 : List ℕ
+zeros_128 =
+    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
+
+abbrev pub encode_audit_128_from : List ℕ → AuditRecord → List ℕ
+encode_audit_128_from init rec =
+    let s1 = ser_u64_words_n init (audit_words rec) 7 in
+    let s2 = ser_u32_pair_n s1 rec.tool_id rec.step_index 4 in
+    let s3 = ser_mid_bytes s2 rec in
+    let s4 = copy_slice_n s3 rec.prev_hash 72 32 in
+    copy_slice_n s4 rec.verdict_digest_prefix 104 24
+
+abbrev pub encode_audit_128 : AuditRecord → List ℕ
+encode_audit_128 rec = encode_audit_128_from zeros_128 rec

@@ -5,8 +5,8 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 from Rattle.aegis_cbf.crate.given use
   compute_crc0-given, decode_cbf_sensor_frame_144-given, filter_7dof_and_mint_token-given,
   fsoe_crc16_byte-given, pack_fsoe_pdu_67-given, ssm_max_speed_um_s-given
-from Rattle.aegis_cbf.specs use ssm_dist
-from RattleGenerated.Prelude use ◌-◌, ◌<◌, ◌≤◌
+from Rattle.aegis_cbf.specs use crc_lsb_n, crc_msb_n, ssm_dist
+from RattleGenerated.Prelude use ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
 
 abbrev pub decode_cbf_sensor_frame_144 {𝓁} : decode_cbf_sensor_frame_144-given {𝓁, _}
 decode_cbf_sensor_frame_144 = record {
@@ -32,9 +32,9 @@ filter_7dof_and_mint_token = record {
 
 abbrev pub fsoe_crc16_byte {𝓁} : fsoe_crc16_byte-given {𝓁, _}
 fsoe_crc16_byte = record {
-  crc_msb = λ now. now.bit ≤ 8;
+  crc_msb = λ now. (now.bit ≤ 8) × (now.crc ≡ crc_msb_n now.bit now.crc-initial);
   crc_msb-measure = λ now. 8 - now.bit;
-  crc_lsb = λ now. now.bit ≤ 8;
+  crc_lsb = λ now. (now.bit ≤ 8) × (now.crc ≡ crc_lsb_n now.bit now.crc-initial);
   crc_lsb-measure = λ now. 8 - now.bit;
 }
 

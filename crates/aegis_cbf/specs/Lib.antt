@@ -1,6 +1,7 @@
 -- aegis_cbf/specs/Lib.antt [constructed — untested]
 pub mod Allows
 
+from Prim.Native.Nat use bit_and, bit_xor, suc, zero, ◌%◌
 from Rattle.aegis_cbf.types use SsmConfig
 from Rattle.aegis_types.types use ActuatorToken, FsoeCrcBitOrder
 from RattleGenerated.Prelude use
@@ -53,5 +54,30 @@ JointForwardInvariant q_cur qd_cap qd_out =
 abbrev pub AllJointsWithinCap : ActuatorToken → Type 0
 AllJointsWithinCap tok = tok.v_tcp_cap_mm_s ≤ 2000
 
-unfoldable pub fsoe_crc_step : ℕ → ℕ → FsoeCrcBitOrder → ℕ
-fsoe_crc_step crc _ _ = crc
+abbrev pub crc_msb_bit : ℕ → ℕ
+crc_msb_bit crc =
+    elim (bit_and crc 32768) [
+    | zero ↦ (crc * 2) % 65536
+    | suc _ ↦ bit_xor ((crc * 2) % 65536) 14775
+    ]
+
+abbrev pub crc_msb_n : ℕ → ℕ → ℕ
+crc_msb_n zero crc = crc
+crc_msb_n (suc k) crc = crc_msb_bit (crc_msb_n k crc)
+
+abbrev pub crc_lsb_bit : ℕ → ℕ
+crc_lsb_bit crc =
+    elim (bit_and crc 1) [
+    | zero ↦ crc / 2
+    | suc _ ↦ bit_xor (crc / 2) 60828
+    ]
+
+abbrev pub crc_lsb_n : ℕ → ℕ → ℕ
+crc_lsb_n zero crc = crc
+crc_lsb_n (suc k) crc = crc_lsb_bit (crc_lsb_n k crc)
+
+abbrev pub fsoe_crc_step : ℕ → ℕ → FsoeCrcBitOrder → ℕ
+fsoe_crc_step crc byte FsoeCrcBitOrder.MsbNormal0x39B7 =
+    crc_msb_n 8 (bit_xor crc ((byte * 256) % 65536))
+fsoe_crc_step crc byte FsoeCrcBitOrder.LsbReflected0xED9C =
+    crc_lsb_n 8 (bit_xor crc byte)
